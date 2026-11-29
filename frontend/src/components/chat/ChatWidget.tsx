@@ -6,20 +6,24 @@ import {
   X,
   Send,
   Phone,
-  ShieldCheck,
   Sparkles,
-  AlertCircle,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import api from '@/lib/api';
 import { getChatErrorTranslationKey } from '@/lib/chat-error';
-import { ChatMessage, Citation, TranslationStatus } from './ChatMessage';
+import {
+  ChatMessage,
+  ChatResource,
+  Citation,
+  TranslationStatus,
+} from './ChatMessage';
 import { Button } from '../ui/Button';
 
 interface Message {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  resources?: ChatResource[];
   citations?: Citation[];
   isEmergency?: boolean;
   isTranslationFallback?: boolean;
@@ -37,7 +41,6 @@ export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [hasAcceptedPrivacy, setHasAcceptedPrivacy] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -75,7 +78,7 @@ export function ChatWidget() {
           : message,
       ),
     );
-  }, [locale]);
+  }, [locale, t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -85,7 +88,7 @@ export function ChatWidget() {
 
   const handleSend = async (messageText: string) => {
     const text = messageText.trim();
-    if (!hasAcceptedPrivacy || !text || isLoading) return;
+    if (!text || isLoading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -116,6 +119,7 @@ export function ChatWidget() {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: data.answer || t('chat.thanks'),
+        resources: data.resources || [],
         citations: data.citations || [],
         isEmergency: data.isEmergency || false,
         isTranslationFallback: data.isTranslationFallback || false,
@@ -224,6 +228,7 @@ export function ChatWidget() {
                 key={m.id}
                 role={m.role}
                 content={m.content}
+                resources={m.resources}
                 citations={m.citations}
                 isEmergency={m.isEmergency}
                 isTranslationFallback={m.isTranslationFallback}
@@ -234,7 +239,7 @@ export function ChatWidget() {
                 lastVerified={m.lastVerified}
                 suggestedActions={m.suggestedActions}
                 timestamp={m.timestamp}
-                onActionClick={hasAcceptedPrivacy ? handleActionClick : undefined}
+                onActionClick={handleActionClick}
               />
             ))}
             {isLoading && (
@@ -248,37 +253,6 @@ export function ChatWidget() {
 
           {/* Input Box */}
           <div className="p-3 bg-surface-elevated/80 border-t border-border">
-            <div
-              role="note"
-              className="mb-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-2.5 py-2 text-[10px] leading-relaxed text-text-primary"
-            >
-              <p>{t('chat.privacy.notice')}</p>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <a
-                  href="https://ai.google.dev/gemini-api/terms"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 underline underline-offset-2"
-                >
-                  {t('chat.privacy.learnMore')}
-                </a>
-                {hasAcceptedPrivacy ? (
-                  <span className="text-text-sub">
-                    {t('chat.privacy.accepted')}
-                  </span>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setHasAcceptedPrivacy(true)}
-                    className="h-7 px-2 text-[10px]"
-                  >
-                    {t('chat.privacy.accept')}
-                  </Button>
-                )}
-              </div>
-            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -291,14 +265,13 @@ export function ChatWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t('chat.placeholder')}
-                disabled={!hasAcceptedPrivacy}
                 className="flex-1 bg-transparent text-xs text-text-primary placeholder:text-text-sub/50 px-2.5 py-1.5 focus:outline-none"
               />
               <Button
                 type="submit"
                 size="sm"
                 variant="primary"
-                disabled={!hasAcceptedPrivacy || !input.trim() || isLoading}
+                disabled={!input.trim() || isLoading}
                 className="rounded-lg h-8 px-2.5"
               >
                 <Send className="w-3.5 h-3.5" />

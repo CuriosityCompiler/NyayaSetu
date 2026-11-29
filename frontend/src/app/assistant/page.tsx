@@ -5,11 +5,7 @@ import {
   Bot,
   Send,
   Phone,
-  ShieldCheck,
   Sparkles,
-  HelpCircle,
-  AlertTriangle,
-  ExternalLink,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import api from '@/lib/api';
@@ -17,6 +13,7 @@ import { getChatErrorTranslationKey } from '@/lib/chat-error';
 import {
   ChatMessage,
   Citation,
+  ChatResource,
   TranslationStatus,
 } from '@/components/chat/ChatMessage';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +22,7 @@ interface Message {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  resources?: ChatResource[];
   citations?: Citation[];
   isEmergency?: boolean;
   isTranslationFallback?: boolean;
@@ -58,7 +56,6 @@ export default function AssistantPage() {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [hasAcceptedPrivacy, setHasAcceptedPrivacy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,7 +75,7 @@ export default function AssistantPage() {
           : message,
       ),
     );
-  }, [locale]);
+  }, [locale, t]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -86,7 +83,7 @@ export default function AssistantPage() {
 
   const handleSend = async (text: string) => {
     const trimmed = text.trim();
-    if (!hasAcceptedPrivacy || !trimmed || isLoading) return;
+    if (!trimmed || isLoading) return;
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -117,6 +114,7 @@ export default function AssistantPage() {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: data.answer || t('chat.thanks'),
+        resources: data.resources || [],
         citations: data.citations || [],
         isEmergency: data.isEmergency || false,
         isTranslationFallback: data.isTranslationFallback || false,
@@ -187,7 +185,7 @@ export default function AssistantPage() {
                 <button
                   key={i}
                   type="button"
-                  disabled={!hasAcceptedPrivacy || isLoading}
+                  disabled={isLoading}
                   onClick={() => handleSend(q)}
                   className="w-full text-left text-xs p-2 rounded-lg bg-surface-elevated/60 hover:bg-surface-elevated text-text-primary hover:text-accent border border-border/60 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -242,6 +240,7 @@ export default function AssistantPage() {
               key={m.id}
               role={m.role}
               content={m.content}
+              resources={m.resources}
               citations={m.citations}
               isEmergency={m.isEmergency}
               isTranslationFallback={m.isTranslationFallback}
@@ -252,9 +251,7 @@ export default function AssistantPage() {
               lastVerified={m.lastVerified}
               suggestedActions={m.suggestedActions}
               timestamp={m.timestamp}
-              onActionClick={
-                hasAcceptedPrivacy ? (action) => handleSend(action) : undefined
-              }
+              onActionClick={(action) => handleSend(action)}
             />
           ))}
           {isLoading && (
@@ -268,36 +265,6 @@ export default function AssistantPage() {
 
         {/* Query Input Bar */}
         <div className="p-4 bg-surface-elevated border-t border-border">
-          <div
-            role="note"
-            className="mb-3 rounded-xl border border-status-warning/40 bg-status-warning/10 px-3 py-2.5 text-xs leading-relaxed text-text-primary"
-          >
-            <p>{t('chat.privacy.notice')}</p>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <a
-                href="https://ai.google.dev/gemini-api/terms"
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-2"
-              >
-                {t('chat.privacy.learnMore')}
-              </a>
-              {hasAcceptedPrivacy ? (
-                <span className="text-text-sub">
-                  {t('chat.privacy.accepted')}
-                </span>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setHasAcceptedPrivacy(true)}
-                >
-                  {t('chat.privacy.accept')}
-                </Button>
-              )}
-            </div>
-          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -310,14 +277,13 @@ export default function AssistantPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t('assistant.placeholder')}
-              disabled={!hasAcceptedPrivacy}
               className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-sub/50 px-3 py-2 focus:outline-none"
             />
             <Button
               type="submit"
               size="md"
               variant="primary"
-              disabled={!hasAcceptedPrivacy || !input.trim() || isLoading}
+              disabled={!input.trim() || isLoading}
             >
               <Send className="w-4 h-4" />
             </Button>

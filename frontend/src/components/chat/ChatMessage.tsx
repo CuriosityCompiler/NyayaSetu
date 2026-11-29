@@ -22,15 +22,25 @@ export interface Citation {
   lastVerified?: string;
 }
 
+export interface ChatResource {
+  title: string;
+  category: string;
+  summary: string;
+  body: string;
+  reference: string | null;
+  jurisdiction: string;
+  citations: Citation[];
+}
+
 export type TranslationStatus =
   | 'human_reviewed'
   | 'official_translation'
-  | 'machine_translated'
   | 'translation_unavailable';
 
 export interface ChatMessageProps {
   role: 'user' | 'assistant';
   content: string;
+  resources?: ChatResource[];
   citations?: Citation[];
   isEmergency?: boolean;
   isTranslationFallback?: boolean;
@@ -47,6 +57,7 @@ export interface ChatMessageProps {
 export function ChatMessage({
   role,
   content,
+  resources = [],
   citations = [],
   isEmergency = false,
   isTranslationFallback = false,
@@ -117,6 +128,35 @@ export function ChatMessage({
 
           <div className="whitespace-pre-wrap">{content}</div>
         </div>
+
+        {!isUser && resources.length > 0 && (
+          <div className="w-full space-y-2">
+            {resources.map((resource, index) => (
+              <article
+                key={`${resource.title}-${index}`}
+                className="rounded-xl border border-border bg-surface-subtle p-3"
+              >
+                <p className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                  {resource.category}
+                </p>
+                <h3 className="mt-1 text-xs font-bold text-text-primary">
+                  {resource.title}
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-text-primary">
+                  {resource.summary}
+                </p>
+                <p className="mt-2 whitespace-pre-wrap text-[11px] leading-relaxed text-text-sub">
+                  {resource.body}
+                </p>
+                {resource.reference && (
+                  <p className="mt-2 border-t border-border pt-2 text-[10px] text-text-sub">
+                    {resource.reference}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
 
         {/* Citations Box for Assistant */}
         {!isUser && citations.length > 0 && (

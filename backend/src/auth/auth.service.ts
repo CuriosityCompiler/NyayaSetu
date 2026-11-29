@@ -5,7 +5,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
@@ -123,7 +123,12 @@ export class AuthService {
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
 
-    const { passwordHash, resetCode, refreshTokenHash, ...safeUser } = user;
+    const {
+      passwordHash: _passwordHash,
+      resetCode: _resetCode,
+      refreshTokenHash: _refreshTokenHash,
+      ...safeUser
+    } = user;
     return {
       user: safeUser,
       ...tokens,
@@ -252,11 +257,11 @@ export class AuthService {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
         { sub: userId, email, role },
-        { expiresIn: accessExpiry as any },
+        { expiresIn: accessExpiry as JwtSignOptions['expiresIn'] },
       ),
       this.jwtService.signAsync(
         { sub: userId, email, role, typ: 'refresh' },
-        { expiresIn: refreshExpiry as any },
+        { expiresIn: refreshExpiry as JwtSignOptions['expiresIn'] },
       ),
     ]);
 

@@ -17,7 +17,8 @@ export class ChatController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Grounded legal explanation with citations',
+    description:
+      'Matched approved legal resources, verified legal-aid contacts, and citations',
   })
   async query(@Body(SanitizePipe) dto: ChatQueryDto, @Req() req: any) {
     const userId = req.user?.id || undefined;

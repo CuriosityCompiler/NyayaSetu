@@ -24,13 +24,6 @@ export const configValidationSchema = Joi.object({
     .valid('development', 'production', 'test')
     .default('development'),
   CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
-  GEMINI_API_KEY: Joi.string().allow('').optional().default(''),
-  GEMINI_API_TIMEOUT_MS: Joi.number()
-    .integer()
-    .min(1000)
-    .max(60000)
-    .default(45000),
-
   // ─── SMTP (optional) ──────────────────────────────────────
   SMTP_HOST: Joi.string().allow('').optional().default(''),
   SMTP_PORT: Joi.number().port().optional().default(587),

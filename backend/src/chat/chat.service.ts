@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   ApprovalState,
   ContentLocale,
@@ -9,11 +9,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { isTrustedOfficialUrl } from '../common/utils/official-url';
 import { ChatFeedbackDto, ChatQueryDto } from './dto/chat-query.dto';
-import {
-  GroundingSource,
-  LanguageModelService,
-  SupportedChatLocale,
-} from './language-model.service';
+type SupportedChatLocale = 'en' | 'hi' | 'kn' | 'ta' | 'te' | 'mr';
 
 const SUPPORTED_LOCALES: readonly SupportedChatLocale[] = [
   'en',
@@ -42,15 +38,6 @@ const EMERGENCY_NOTICES: Record<SupportedChatLocale, string> = {
   mr: 'तुम्ही तात्काळ धोक्यात असल्यास, आत्ताच 112 वर कॉल करा. महिला हेल्पलाइन: 181. चाइल्डलाइन: 1098.',
 };
 
-const FALLBACK_NOTICES: Record<SupportedChatLocale, string> = {
-  en: `I could not safely provide a translated answer right now. The approved source-language information is shown below. ${HELPLINE_SENTENCES.en}`,
-  hi: `अभी सुरक्षित अनुवादित उत्तर देना संभव नहीं है। नीचे स्वीकृत मूल-भाषा की जानकारी दी गई है। ${HELPLINE_SENTENCES.hi}`,
-  kn: `ಈಗ ಸುರಕ್ಷಿತವಾಗಿ ಅನುವಾದಿಸಿದ ಉತ್ತರವನ್ನು ನೀಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಅನುಮೋದಿತ ಮೂಲ ಭಾಷೆಯ ಮಾಹಿತಿಯನ್ನು ಕೆಳಗೆ ನೀಡಲಾಗಿದೆ. ${HELPLINE_SENTENCES.kn}`,
-  ta: `இப்போது பாதுகாப்பான மொழிபெயர்க்கப்பட்ட பதிலை வழங்க முடியவில்லை. அங்கீகரிக்கப்பட்ட மூல மொழித் தகவல் கீழே உள்ளது. ${HELPLINE_SENTENCES.ta}`,
-  te: `ప్రస్తుతం సురక్షితమైన అనువాద సమాధానాన్ని ఇవ్వలేకపోయాను. ఆమోదించిన మూల భాష సమాచారం క్రింద ఉంది. ${HELPLINE_SENTENCES.te}`,
-  mr: `सध्या सुरक्षितपणे भाषांतरित उत्तर देता आले नाही. मंजूर मूळ-भाषेतील माहिती खाली दिली आहे. ${HELPLINE_SENTENCES.mr}`,
-};
-
 export interface Citation {
   title: string;
   authority: string;
@@ -61,9 +48,19 @@ export interface Citation {
   lastVerified?: string;
 }
 
+export interface ChatResource {
+  title: string;
+  category: string;
+  summary: string;
+  body: string;
+  reference: string | null;
+  jurisdiction: string;
+  citations: Citation[];
+}
+
 export interface ChatQueryResponse {
   answer: string;
-  sourceText?: string;
+  resources: ChatResource[];
   citations: Citation[];
   jurisdiction: string;
   lastVerified?: string;
@@ -71,7 +68,6 @@ export interface ChatQueryResponse {
   translationStatus:
     | 'human_reviewed'
     | 'official_translation'
-    | 'machine_translated'
     | 'translation_unavailable';
   isTranslationFallback: boolean;
   isEmergency: boolean;
@@ -100,22 +96,16 @@ interface MatchedContent {
     }>;
   };
   answerTranslation: MatchedContent['content']['translations'][number];
-  sourceTranslation: MatchedContent['content']['translations'][number];
   score: number;
 }
 
 @Injectable()
 export class ChatService {
-  private readonly logger = new Logger(ChatService.name);
-
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly languageModel: LanguageModelService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async handleQuery(
     dto: ChatQueryDto,
-    userId?: string,
+    _userId?: string,
   ): Promise<ChatQueryResponse> {
     const localeValue = dto.locale || ContentLocale.en;
     const locale = isSupportedLocale(localeValue) ? localeValue : undefined;
@@ -123,6 +113,14 @@ export class ChatService {
     const isEmergency = isEmergencyQuestion(message);
 
     const aidQuery = isLegalAidQuestion(message);
+    const aidSearchTerms = aidQuery
+      ? [
+          ...new Set([
+            'legal',
+            ...tokenize(message).filter((term) => term.length >= 3),
+          ]),
+        ].slice(0, 8)
+      : [];
     const [topics, officialSources, legalAidContacts] = await Promise.all([
       this.prisma.legalTopic.findMany({
         where: { status: TopicStatus.PUBLISHED },
@@ -166,13 +164,45 @@ export class ChatService {
                     },
                   }
                 : {}),
+              ...(aidSearchTerms.length
+                ? {
+                    OR: aidSearchTerms.flatMap((term) => [
+                      {
+                        authority: {
+                          contains: term,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        state: {
+                          contains: term,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        district: {
+                          contains: term,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        address: {
+                          contains: term,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                    ]),
+                  }
+                : {}),
             },
             orderBy: { lastVerified: 'desc' },
-            take: 3,
+            take: 5,
             select: {
               authority: true,
               state: true,
               district: true,
+              email: true,
+              hours: true,
               phone: true,
               address: true,
               sourceUrl: true,
@@ -181,19 +211,42 @@ export class ChatService {
           })
         : Promise.resolve([]),
     ]);
-    const legalAidCitations: Citation[] = legalAidContacts.map((contact) => ({
-      title: contact.authority,
-      authority: `${contact.state}${contact.district ? ` - ${contact.district}` : ''}`,
-      ...(contact.sourceUrl && isTrustedOfficialUrl(contact.sourceUrl)
-        ? { url: contact.sourceUrl }
-        : {}),
-      phone: contact.phone,
-      address: contact.address,
-      jurisdiction: 'IN',
-      ...(contact.lastVerified
-        ? { lastVerified: contact.lastVerified.toISOString() }
-        : {}),
-    }));
+    const legalAidResources: ChatResource[] = legalAidContacts.map(
+      (contact) => {
+        const citation: Citation = {
+          title: contact.authority,
+          authority: `${contact.state}${contact.district ? ` - ${contact.district}` : ''}`,
+          ...(contact.sourceUrl && isTrustedOfficialUrl(contact.sourceUrl)
+            ? { url: contact.sourceUrl }
+            : {}),
+          phone: contact.phone,
+          address: contact.address,
+          jurisdiction: 'IN',
+          ...(contact.lastVerified
+            ? { lastVerified: contact.lastVerified.toISOString() }
+            : {}),
+        };
+        const details = [
+          `Address: ${contact.address}`,
+          `Phone: ${contact.phone}`,
+          contact.email ? `Email: ${contact.email}` : undefined,
+          contact.hours ? `Office hours: ${contact.hours}` : undefined,
+        ].filter((detail): detail is string => Boolean(detail));
+
+        return {
+          title: contact.authority,
+          category: 'Legal Aid Directory',
+          summary: `${contact.state}${contact.district ? ` · ${contact.district}` : ''}`,
+          body: details.join('\n'),
+          reference: citation.url || null,
+          jurisdiction: 'IN',
+          citations: [citation],
+        };
+      },
+    );
+    const legalAidCitations = legalAidResources.flatMap(
+      (resource) => resource.citations,
+    );
 
     const baseMatches = topics.flatMap((topic) => {
       const content = topic.contents[0];
@@ -209,10 +262,9 @@ export class ChatService {
             (translation) => translation.locale === locale,
           )
         : undefined;
-      const sourceTranslation = english || localized;
       const answerTranslation = localized || english;
 
-      if (!sourceTranslation || !answerTranslation) {
+      if (!answerTranslation) {
         return [];
       }
 
@@ -221,7 +273,6 @@ export class ChatService {
           topic,
           content,
           answerTranslation,
-          sourceTranslation,
         },
       ];
     });
@@ -238,14 +289,18 @@ export class ChatService {
               translation.summary,
               translation.body,
             ]),
-          ]
-            .join(' ')
-            .toLocaleLowerCase();
+          ].join(' ');
+          const searchableTerms = new Set(tokenize(searchableText));
           const score = searchTerms.reduce((total, term) => {
-            if (searchableText.includes(term)) {
+            if (searchableTerms.has(term)) {
               return total + 1;
             }
-            if (term.length >= 5 && searchableText.includes(term.slice(0, -1))) {
+            if (
+              term.length >= 5 &&
+              [...searchableTerms].some((candidateTerm) =>
+                candidateTerm.startsWith(term.slice(0, -1)),
+              )
+            ) {
               return total + 0.5;
             }
             return total;
@@ -260,24 +315,38 @@ export class ChatService {
         .slice(0, 3);
     };
 
-    let searchMessage = message;
-    let ranked = rankMatches(message);
-    if (!ranked.length && locale && locale !== 'en') {
-      try {
-        searchMessage = await this.languageModel.translateQuestionToEnglish(
-          message,
-          locale,
-        );
-        ranked = rankMatches(`${message} ${searchMessage}`);
-      } catch (error) {
-        this.logger.warn(
-          `Local question translation failed: ${errorMessage(error)}`,
-        );
-      }
-    }
+    const ranked = rankMatches(message);
 
     const match = ranked[0];
     if (!match) {
+      if (legalAidResources.length > 0) {
+        const effectiveLocale = locale || 'en';
+        const responseCitations = withEmergencyCitation(
+          legalAidCitations,
+          isEmergency,
+        );
+        const answer = appendLocalizedHelpline(
+          `Found ${legalAidResources.length} verified legal aid contact${legalAidResources.length === 1 ? '' : 's'} matching "${message}".`,
+          effectiveLocale,
+        );
+
+        return {
+          answer: appendEmergencyNotice(answer, effectiveLocale, isEmergency),
+          resources: legalAidResources,
+          citations: responseCitations,
+          jurisdiction: 'IN',
+          lastVerified: latestVerifiedDate(responseCitations),
+          sourceLanguage: 'en',
+          translationStatus:
+            effectiveLocale === 'en'
+              ? 'human_reviewed'
+              : 'translation_unavailable',
+          isTranslationFallback: effectiveLocale !== 'en',
+          isEmergency,
+          suggestedActions: [],
+        };
+      }
+
       const availableTopics = baseMatches
         .slice(0, 4)
         .map((candidate) => candidate.answerTranslation.title);
@@ -291,193 +360,61 @@ export class ChatService {
       );
     }
 
-    const citations = [
-      ...this.buildCitations(match, officialSources),
-      ...legalAidCitations,
+    const resources: ChatResource[] = [
+      ...ranked.map((candidate) => ({
+        title: candidate.answerTranslation.title,
+        category: candidate.topic.category,
+        summary: candidate.answerTranslation.summary,
+        body: candidate.answerTranslation.body,
+        reference: candidate.content.sourceReference,
+        jurisdiction: candidate.content.jurisdiction || 'IN',
+        citations: this.buildCitations(candidate, officialSources),
+      })),
+      ...legalAidResources,
     ];
+    const citations = resources.flatMap((resource) => resource.citations);
     const jurisdiction = match.content.jurisdiction || 'IN';
     const lastVerified = latestVerifiedDate(citations);
-    const reviewerApproved =
-      match.answerTranslation.reviewState === ReviewState.APPROVED &&
-      Boolean(match.answerTranslation.reviewedById) &&
-      ['REVIEWER', 'ADMIN'].includes(
-        match.answerTranslation.reviewedBy?.role || '',
+    const hasReviewedLocale =
+      locale !== undefined &&
+      ranked.every(
+        (candidate) =>
+          candidate.answerTranslation.locale === locale &&
+          candidate.answerTranslation.reviewState === ReviewState.APPROVED &&
+          Boolean(candidate.answerTranslation.reviewedById) &&
+          ['REVIEWER', 'ADMIN'].includes(
+            candidate.answerTranslation.reviewedBy?.role || '',
+          ),
       );
-    const officialTranslationUrl =
-      match.answerTranslation.officialSourceUrl &&
-      isTrustedOfficialUrl(match.answerTranslation.officialSourceUrl)
-        ? match.answerTranslation.officialSourceUrl
-        : undefined;
-    const matchingOfficialSource = officialTranslationUrl
-      ? officialSources.find(
-          (source) => safeHost(source.url) === safeHost(officialTranslationUrl),
-        )
-      : undefined;
+    const hasOfficialLocale =
+      hasReviewedLocale &&
+      ranked.every(
+        (candidate) =>
+          candidate.answerTranslation.officialSourceUrl !== null &&
+          isTrustedOfficialUrl(candidate.answerTranslation.officialSourceUrl),
+      );
+    const effectiveLocale = locale || 'en';
+    const answer = appendLocalizedHelpline(
+      `Found ${resources.length} approved resource${resources.length === 1 ? '' : 's'} matching "${message}".`,
+      effectiveLocale,
+    );
 
-    if (
-      locale &&
-      match.answerTranslation.locale === locale &&
-      reviewerApproved
-    ) {
-      const translationStatus = officialTranslationUrl
+    return {
+      answer: appendEmergencyNotice(answer, effectiveLocale, isEmergency),
+      resources,
+      citations: withEmergencyCitation(citations, isEmergency),
+      jurisdiction,
+      lastVerified,
+      sourceLanguage: match.answerTranslation.locale,
+      translationStatus: hasOfficialLocale
         ? 'official_translation'
-        : 'human_reviewed';
-      const directCitation = officialTranslationUrl
-        ? [
-            {
-              title: match.answerTranslation.title,
-              authority:
-                matchingOfficialSource?.authority ||
-                new URL(officialTranslationUrl).hostname,
-              url: officialTranslationUrl,
-              jurisdiction,
-              ...(matchingOfficialSource?.lastVerified
-                ? {
-                    lastVerified:
-                      matchingOfficialSource.lastVerified.toISOString(),
-                  }
-                : {}),
-            },
-            ...citations.filter((citation) => citation.phone === '15100'),
-          ]
-        : citations;
-
-      return {
-        answer: appendEmergencyNotice(
-          appendLocalizedHelpline(
-            formatApprovedTranslation(match.answerTranslation),
-            locale,
-          ),
-          locale,
-          isEmergency,
-        ),
-        citations: withEmergencyCitation(directCitation, isEmergency),
-        jurisdiction,
-        lastVerified: latestVerifiedDate(directCitation),
-        sourceLanguage: locale,
-        translationStatus,
-        isTranslationFallback: false,
-        isEmergency,
-        suggestedActions: [],
-      };
-    }
-
-    const sourceText = formatApprovedTranslation(match.sourceTranslation);
-    const sourceDocuments: GroundingSource[] = ranked.map((candidate) => ({
-      title: candidate.sourceTranslation.title,
-      summary: candidate.sourceTranslation.summary,
-      body: candidate.sourceTranslation.body,
-      reference: candidate.content.sourceReference || 'Approved legal content',
-    }));
-
-    // Unsupported locale — return source text with fallback notice
-    if (!locale) {
-      return {
-        answer: appendEmergencyNotice(FALLBACK_NOTICES.en, 'en', isEmergency),
-        sourceText,
-        citations: withEmergencyCitation(citations, isEmergency),
-        jurisdiction,
-        lastVerified,
-        sourceLanguage: match.sourceTranslation.locale,
-        translationStatus: 'translation_unavailable',
-        isTranslationFallback: true,
-        isEmergency,
-        suggestedActions: [],
-      };
-    }
-
-    // For English or any supported locale: generate a grounded answer from the
-    // approved source material using the LLM, then translate if needed.
-    try {
-      let englishAnswer = appendEnglishUrgentHelpline(
-        await this.languageModel.generateGroundedAnswer(
-          searchMessage,
-          sourceDocuments,
-        ),
-      );
-      if (isEmergency) {
-        englishAnswer = `${EMERGENCY_NOTICES.en}\n\n${englishAnswer}`;
-      }
-
-      // For English locale, return the grounded answer directly.
-      if (locale === 'en') {
-        return {
-          answer: appendEmergencyNotice(englishAnswer, 'en', isEmergency),
-          citations: withEmergencyCitation(citations, isEmergency),
-          jurisdiction,
-          lastVerified,
-          sourceLanguage: 'en',
-          translationStatus: 'machine_translated',
-          isTranslationFallback: false,
-          isEmergency,
-          suggestedActions: [],
-        };
-      }
-
-      const translatedAnswer = await this.languageModel.translateAnswer(
-        englishAnswer,
-        locale,
-      );
-
-      if (
-        translatedAnswer.trim().toLocaleLowerCase() ===
-          englishAnswer.trim().toLocaleLowerCase() ||
-        !preservesProtectedTokens(englishAnswer, translatedAnswer)
-      ) {
-        throw new Error(
-          'Translation was unchanged or altered a protected legal number, URL, or symbol.',
-        );
-      }
-
-      return {
-        answer: appendEmergencyNotice(translatedAnswer, locale, isEmergency),
-        citations: withEmergencyCitation(citations, isEmergency),
-        jurisdiction,
-        lastVerified,
-        sourceLanguage: 'en',
-        translationStatus: 'machine_translated',
-        isTranslationFallback: false,
-        isEmergency,
-        suggestedActions: [],
-      };
-    } catch (error) {
-      this.logger.warn(
-        `Grounded answer generation or translation failed: ${errorMessage(error)}`,
-      );
-      if (locale === 'en') {
-        return {
-          answer: appendEmergencyNotice(
-            appendEnglishUrgentHelpline(sourceText),
-            'en',
-            isEmergency,
-          ),
-          citations: withEmergencyCitation(citations, isEmergency),
-          jurisdiction,
-          lastVerified,
-          sourceLanguage: match.sourceTranslation.locale,
-          translationStatus: 'human_reviewed',
-          isTranslationFallback: false,
-          isEmergency,
-          suggestedActions: [],
-        };
-      }
-      return {
-        answer: appendEmergencyNotice(
-          FALLBACK_NOTICES[locale || 'en'],
-          locale || 'en',
-          isEmergency,
-        ),
-        sourceText,
-        citations: withEmergencyCitation(citations, isEmergency),
-        jurisdiction,
-        lastVerified,
-        sourceLanguage: match.sourceTranslation.locale,
-        translationStatus: 'translation_unavailable',
-        isTranslationFallback: true,
-        isEmergency,
-        suggestedActions: [],
-      };
-    }
+        : hasReviewedLocale
+          ? 'human_reviewed'
+          : 'translation_unavailable',
+      isTranslationFallback: !hasReviewedLocale,
+      isEmergency,
+      suggestedActions: [],
+    };
   }
 
   async saveFeedback(dto: ChatFeedbackDto) {
@@ -523,6 +460,22 @@ export class ChatService {
         ? { lastVerified: source.lastVerified.toISOString() }
         : {}),
     }));
+
+    const translationUrl = match.answerTranslation.officialSourceUrl;
+    if (translationUrl && isTrustedOfficialUrl(translationUrl)) {
+        const source = trustedSources.find(
+          (candidate) => safeHost(candidate.url) === safeHost(translationUrl),
+        );
+        citations.unshift({
+          title: match.answerTranslation.title,
+          authority: source?.authority || new URL(translationUrl).hostname,
+          url: translationUrl,
+          jurisdiction: match.content.jurisdiction || 'IN',
+          ...(source?.lastVerified
+            ? { lastVerified: source.lastVerified.toISOString() }
+            : {}),
+        });
+    }
 
     const referenceUrl = extractTrustedReferenceUrl(reference);
     if (
@@ -609,6 +562,7 @@ export class ChatService {
 
     return {
       answer: appendEmergencyNotice(answer, effectiveLocale, isEmergency),
+      resources: [],
       citations: responseCitations,
       jurisdiction: 'IN',
       lastVerified: latestVerifiedDate(responseCitations),
@@ -659,6 +613,9 @@ const STOP_WORDS = new Set([
   'should',
   'could',
   'about',
+  'in',
+  'on',
+  'at',
   'please',
   'help',
   'need',
@@ -697,14 +654,6 @@ function tokenize(value: string): string[] {
   ];
 }
 
-function formatApprovedTranslation(translation: {
-  title: string;
-  summary: string;
-  body: string;
-}): string {
-  return `**${translation.title}**\n\n${translation.summary}\n\n${translation.body.slice(0, 2000)}`;
-}
-
 function safeHost(value: string): string {
   try {
     return new URL(value).hostname.toLowerCase();
@@ -732,40 +681,6 @@ function latestVerifiedDate(citations: Citation[]): string | undefined {
     .at(-1);
 }
 
-function normalizeDigits(value: string): string {
-  return value
-    .replace(/[\u0966-\u096F]/g, (ch) => String(ch.charCodeAt(0) - 0x0966))
-    .replace(/[\u0CE6-\u0CEF]/g, (ch) => String(ch.charCodeAt(0) - 0x0CE6))
-    .replace(/[\u0BE6-\u0BEF]/g, (ch) => String(ch.charCodeAt(0) - 0x0BE6))
-    .replace(/[\u0C66-\u0C6F]/g, (ch) => String(ch.charCodeAt(0) - 0x0C66));
-}
-
-function extractProtectedTokens(value: string): string[] {
-  const normalized = normalizeDigits(value);
-  return (
-    normalized.match(/https?:\/\/\S+|[\d][\d,]*(?:\.\d+)?|%/g) || []
-  ).map((token) =>
-    token.startsWith('http') ? token : token.replace(/,/g, ''),
-  );
-}
-
-export function preservesProtectedTokens(
-  source: string,
-  translation: string,
-): boolean {
-  const required = extractProtectedTokens(source);
-  const available = [...extractProtectedTokens(translation)];
-
-  return required.every((token) => {
-    const index = available.indexOf(token);
-    if (index < 0) {
-      return false;
-    }
-    available.splice(index, 1);
-    return true;
-  });
-}
-
 function isEmergencyQuestion(message: string): boolean {
   return /\b(emergency|urgent|danger|domestic violence|abuse|threat|attack|beaten)\b|आपात|तत्काल|खतरा|घरेलू हिंसा|मारपीट|धमकी|हमला|ತುರ್ತು|ಅಪಾಯ|ಹಿಂಸೆ|ಬೆದರಿಕೆ|ಹಲ್ಲೆ|அவசர|ஆபத்து|வன்முறை|அச்சுறுத்தல்|தாக்குதல்|అత్యవసర|ప్రమాదం|హింస|బెదిరింపు|దాడి|आपत्कालीन|धोका|हिंसा|धमकी|हल्ला/i.test(
     message,
@@ -773,7 +688,7 @@ function isEmergencyQuestion(message: string): boolean {
 }
 
 function isLegalAidQuestion(message: string): boolean {
-  return /legal aid|free lawyer|free legal|cannot afford|nalsa|dlsa|निःशुल्क कानूनी सहायता|मुफ़्त कानूनी सहायता|वकील|नालसा|ಉಚಿತ ಕಾನೂನು ನೆರವು|ನಲ್ಸಾ|விலையில்லா சட்ட உதவி|இலவச சட்ட உதவி|வழக்கறிஞர்|நல்சா|ఉచిత న్యాయ సహాయం|న్యాయవాది|నల్సా|मोफत कायदेशीर मदत|वकील|नालसा/i.test(
+  return /legal aid|legal services?(?: authority)?|free lawyer|free legal|cannot afford|nalsa|dlsa|निःशुल्क कानूनी सहायता|मुफ़्त कानूनी सहायता|वकील|नालसा|ಉಚಿತ ಕಾನೂನು ನೆರವು|ನಲ್ಸಾ|விலையில்லா சட்ட உதவி|இலவச சட்ட உதவி|வழக்கறிஞர்|நல்சா|ఉచిత న్యాయ సహాయం|న్యాయవాది|నల్సా|मोफत कायदेशीर मदत|वकील|नालसा/i.test(
     message,
   );
 }
@@ -816,14 +731,4 @@ function appendLocalizedHelpline(
 ): string {
   const sentence = HELPLINE_SENTENCES[locale];
   return answer.includes(sentence) ? answer : `${answer}\n\n${sentence}`;
-}
-
-function appendEnglishUrgentHelpline(answer: string): string {
-  const sentence =
-    'If your matter is urgent, please call the National Legal Aid Helpline directly at 15100 (toll-free 24x7).';
-  return answer.includes(sentence) ? answer : `${answer}\n\n${sentence}`;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown local model error';
 }
