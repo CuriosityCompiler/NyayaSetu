@@ -92,6 +92,8 @@ The root `vercel.json` deploys the NestJS API as `backend` and the Next.js app a
 
 Set `DATABASE_URL` and `JWT_SECRET` for the backend in Vercel's project environment settings. `REDIS_URL` is optional. Do not set `NEXT_PUBLIC_API_URL` in Vercel; the frontend uses the same-origin API path. The backend adds Vercel's deployment, branch, and production domains to its CORS allowlist automatically; keep `CORS_ORIGINS` for any additional origins. Use `vercel dev` from the repository root to test the services locally.
 
+The backend build generates Prisma Client before compiling NestJS. npm 11 install-script approvals are pinned to the reviewed Prisma, Argon2, and resolver versions; update them when upgrading these dependencies. Nest's donation-only install script remains denied.
+
 ## 🔒 Security
 
 This portal implements comprehensive security following OWASP ASVS:
