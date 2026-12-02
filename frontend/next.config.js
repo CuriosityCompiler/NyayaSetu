@@ -19,11 +19,9 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
   async rewrites() {
-    if (process.env.VERCEL) {
-      return [];
-    }
-    const backendUrl =
-      process.env.BACKEND_INTERNAL_URL || 'http://localhost:4000';
+    const backendUrl = (
+      process.env.BACKEND_INTERNAL_URL || 'http://localhost:4000'
+    ).replace(/\/+$/, '');
     return [
       {
         source: '/api/v1/:path*',
