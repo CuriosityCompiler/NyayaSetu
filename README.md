@@ -88,20 +88,18 @@ The language selector localizes the shared navigation, homepage, key rights/lega
 
 ## Vercel deployment
 
-Deploy the frontend and backend as **two Vercel projects** connected to this repository. Vercel deploys each app from its own root directory; it does not run both apps from one project configuration.
+This repository deploys the Next.js frontend and NestJS API together as **one Vercel project** using Vercel Services. The root `vercel.json` declares both services and routes `/api/*` to the backend and all other paths to the frontend.
 
-1. Create a Vercel project with **Root Directory** `backend`. Vercel detects the NestJS entrypoint at `src/main.ts`; its build runs `prisma generate` before compiling the API.
-2. Set these backend project environment variables for Production and Preview:
-   - `DATABASE_URL`: the connection string for a managed PostgreSQL database. Use the provider's pooled connection string for serverless workloads.
+1. Import this repository as one Vercel project. Set **Root Directory** to the repository root (`./`) and **Framework Preset** to **Services**. Keep the build settings at their defaults; each service has its own package and build configuration.
+2. Set project environment variables for Production and Preview:
+   - `DATABASE_URL`: the connection string for managed PostgreSQL. Use the provider's pooled connection string for serverless workloads.
    - `JWT_SECRET`: a private random secret of at least 32 characters.
    - `NODE_ENV`: `production`.
-   - `CORS_ORIGINS`: the exact deployed frontend origin, such as `https://nyayasetu.vercel.app` (comma-separate additional trusted origins).
-   - `REDIS_URL`: optional; configure a managed Redis URL to share rate-limit counters between serverless instances.
-3. Create a second Vercel project for the same repository with **Root Directory** `frontend`. Set `BACKEND_INTERNAL_URL` to the backend project's origin, for example `https://nyayasetu-api.vercel.app` (no trailing slash or `/api/v1`).
+   - `REDIS_URL`: optional; configure managed Redis to share rate-limit counters between serverless instances.
 
-The frontend proxies `/api/v1/*` to the backend using a Next.js rewrite. The browser therefore continues to call the same-origin `/api/v1` path, and the backend URL does not need to be exposed as `NEXT_PUBLIC_API_URL`. Keep `NEXT_PUBLIC_API_URL` unset in the frontend Vercel project.
+The browser uses the same-origin `/api/v1` path. Vercel routes those requests directly to NestJS, so no `NEXT_PUBLIC_API_URL` or `BACKEND_INTERNAL_URL` is needed in Vercel.
 
-Vercel does not host PostgreSQL or Redis. Before the chatbot can return resources, provision the database, apply the Prisma schema (`npx prisma db push` from `backend` with the production database URL), and load the approved legal content and legal-aid contacts. The chatbot searches that database; deploying the API alone does not populate it. Use `vercel dev` from each app's root directory to test the projects locally.
+Vercel does not host PostgreSQL or Redis. Before the chatbot can return resources, provision the database, apply the Prisma schema (`npx prisma db push` from `backend` with the production database URL), and load the approved legal content and legal-aid contacts. The chatbot searches that database; deploying the API alone does not populate it. Run `vercel dev` from the repository root to test both services together.
 
 The npm install-script approvals are pinned to the reviewed Prisma, Argon2, and resolver versions; update them when upgrading these dependencies. Nest's donation-only install script remains denied.
 
