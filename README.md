@@ -88,18 +88,17 @@ The language selector localizes the shared navigation, homepage, key rights/lega
 
 ## Vercel deployment
 
-This repository deploys the Next.js frontend and NestJS API together as **one Vercel project** using Vercel Services. The root `vercel.json` declares both services and routes `/api/*` to the backend and all other paths to the frontend.
+For a single Vercel project with no manually configured environment variables, deploy the Next.js app in `frontend`:
 
-1. Import this repository as one Vercel project. Set **Root Directory** to the repository root (`./`) and **Framework Preset** to **Services**. Keep the build settings at their defaults; each service has its own package and build configuration.
-2. Set project environment variables for Production and Preview:
-   - `DATABASE_URL`: the connection string for managed PostgreSQL. Use the provider's pooled connection string for serverless workloads.
-   - `JWT_SECRET`: a private random secret of at least 32 characters.
-   - `NODE_ENV`: `production`.
-   - `REDIS_URL`: optional; configure managed Redis to share rate-limit counters between serverless instances.
+1. Import this repository into Vercel.
+2. Set **Root Directory** to `frontend` and leave the framework preset as **Next.js**.
+3. Deploy with the default build settings. No Vercel environment variables or separate backend project are needed for the hosted chatbot.
 
-The browser uses the same-origin `/api/v1` path. Vercel routes those requests directly to NestJS, so no `NEXT_PUBLIC_API_URL` or `BACKEND_INTERNAL_URL` is needed in Vercel.
+The chat endpoint is implemented as a same-origin Next.js route at `/api/v1/chat/query`. It searches a small static set of approved English guides from the repository's seed content and returns official-source links. It does not connect to PostgreSQL or call an external AI service. Non-English queries receive an English-source fallback, and the static corpus does not include the live, searchable legal-aid directory.
 
-Vercel does not host PostgreSQL or Redis. Before the chatbot can return resources, provision the database, apply the Prisma schema (`npx prisma db push` from `backend` with the production database URL), and load the approved legal content and legal-aid contacts. The chatbot searches that database; deploying the API alone does not populate it. Run `vercel dev` from the repository root to test both services together.
+This single-project setup does not deploy the NestJS backend. Other pages and features that call database-backed endpoints (such as live rights search, legal-aid directory lookups, account operations, and admin tools) still require the NestJS API and PostgreSQL. To use those features, deploy the backend separately and provide its database URL and JWT signing secret through a secure runtime configuration; never commit them to this repository. Vercel's `vercel.json` does not combine independent framework roots into one service, so this repository intentionally has no root multi-service configuration.
+
+For local development, the chat API works through Next.js. Other API requests can still be proxied to a local NestJS server with `BACKEND_INTERNAL_URL` (defaults to `http://localhost:4000`).
 
 The npm install-script approvals are pinned to the reviewed Prisma, Argon2, and resolver versions; update them when upgrading these dependencies. Nest's donation-only install script remains denied.
 

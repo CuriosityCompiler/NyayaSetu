@@ -27,7 +27,7 @@ const nextConfig = {
     ).replace(/\/+$/, '');
     return [
       {
-        source: '/api/v1/:path*',
+        source: '/api/v1/:path((?!chat/query).*)',
         destination: `${backendUrl}/api/v1/:path*`,
       },
     ];
