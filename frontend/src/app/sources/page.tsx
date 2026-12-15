@@ -26,7 +26,7 @@ export default function SourcesPage() {
       verificationMethod: 'Quarterly review against statutory gazette notifications and official NALSA regulations.',
     },
     {
-      name: 'India Code — Legislative Department',
+      name: 'India Code - Legislative Department',
       scope: 'Central Acts, sections, rules, regulations, statutory amendments, and legislative references.',
       link: 'https://indiacode.nic.in',
       domain: 'indiacode.nic.in',
@@ -47,14 +47,14 @@ export default function SourcesPage() {
       verificationMethod: 'Review by empanelled legal advocates and judicial research officers.',
     },
     {
-      name: 'RTI Online — Department of Personnel and Training',
+      name: 'RTI Online - Department of Personnel and Training',
       scope: 'Online Right to Information requests and first appeals for participating Central Government public authorities.',
       link: 'https://rtionline.gov.in',
       domain: 'rtionline.gov.in',
       verificationMethod: 'Use the portal instructions to confirm which public authorities and services are covered.',
     },
     {
-      name: 'SHe-Box — Ministry of Women and Child Development',
+      name: 'SHe-Box - Ministry of Women and Child Development',
       scope: 'Government portal for submitting and tracking workplace sexual-harassment complaints.',
       link: 'https://shebox.wcd.gov.in/',
       domain: 'shebox.wcd.gov.in',
@@ -82,7 +82,7 @@ export default function SourcesPage() {
       verificationMethod: 'Check current complaint channels and escalation guidance on the Department portal.',
     },
     {
-      name: 'CPGRAMS — Public Grievance Portal',
+      name: 'CPGRAMS - Public Grievance Portal',
       scope: 'Centralized portal for lodging grievances concerning participating Central Government departments and organizations.',
       link: 'https://pgportal.gov.in/',
       domain: 'pgportal.gov.in',
@@ -113,7 +113,7 @@ export default function SourcesPage() {
 
   const additionalResources = [
     {
-      name: 'Constitution of India — Legislative Department',
+      name: 'Constitution of India - Legislative Department',
       scope: 'Official constitutional text, including Fundamental Rights and constitutional remedies.',
       link: 'https://legislative.gov.in/constitution-of-india/',
       domain: 'legislative.gov.in',

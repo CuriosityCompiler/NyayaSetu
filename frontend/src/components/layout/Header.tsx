@@ -56,7 +56,7 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-surface/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-base/90 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[4.5rem] flex items-center justify-between">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2.5 group">
@@ -82,7 +82,7 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  'px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                  'locale-nav px-3 py-2 rounded-lg text-xs font-medium transition-colors',
                   isActive
                     ? 'bg-accent/10 text-accent'
                     : 'text-text-sub hover:text-text-primary hover:bg-surface-hover',
@@ -162,7 +162,7 @@ export function Header() {
               key={link.href}
               href={link.href}
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-medium text-text-primary hover:bg-surface hover:text-accent"
+              className="locale-nav block px-3 py-2 rounded-lg text-sm font-medium text-text-primary hover:bg-surface hover:text-accent"
             >
               {link.label}
             </Link>

@@ -40,8 +40,8 @@ const config: Config = {
         status: {
           danger: '#ef4444',
           warning: '#f59e0b',
-          info: '#3156d8',
-          success: '#3156d8',
+          info: '#6b7280',
+          success: '#3d7a57',
         },
       },
       borderRadius: {
@@ -50,8 +50,8 @@ const config: Config = {
         lg: '0.5rem',
       },
       boxShadow: {
-        panel: '0 16px 44px -24px rgba(23, 32, 51, 0.26)',
-        card: '0 8px 24px -18px rgba(23, 32, 51, 0.22)',
+        panel: '0 24px 80px -32px rgb(var(--shadow-color) / 0.38)',
+        card: '0 12px 40px -24px rgb(var(--shadow-color) / 0.30)',
       },
       backgroundImage: {
         'glass-panel': 'linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 246, 248, 0.98) 100%)',

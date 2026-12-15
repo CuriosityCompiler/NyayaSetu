@@ -14,7 +14,7 @@
 - **Secure by Default** — Argon2id hashing, JWT auth, RBAC, in-process endpoint-specific rate limiting, CSP headers
 - **Accessible** — WCAG 2.2 AA target, keyboard navigation, screen reader support
 
-## 🏗️ Architecture
+## 🏗️ Architecture 
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|

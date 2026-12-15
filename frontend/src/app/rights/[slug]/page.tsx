@@ -45,7 +45,7 @@ export default function GuideDetailPage() {
   const fallbackGuides: Record<string, GuideDetail> = {
     'right-to-information-rti': {
       slug: 'right-to-information-rti',
-      title: 'Right to Information (RTI) — How to Seek Government Records',
+      title: 'Right to Information (RTI) - How to Seek Government Records',
       category: 'Transparency',
       jurisdiction: 'IN (Central & All States)',
       sourceReference: 'Right to Information Act, 2005 (Act No. 22 of 2005) · indiacode.nic.in',
@@ -75,7 +75,7 @@ You can request details regarding:
     },
     'free-legal-aid-eligibility': {
       slug: 'free-legal-aid-eligibility',
-      title: 'Free Legal Aid in India — Who Qualifies and How to Apply',
+      title: 'Free Legal Aid in India - Who Qualifies and How to Apply',
       category: 'Legal Aid & Justice',
       jurisdiction: 'IN (Central & State)',
       sourceReference: 'Legal Services Authorities Act, 1987 (Section 12) · nalsa.gov.in',
@@ -106,7 +106,7 @@ Under Section 12 of the Act, free legal aid is available to:
     },
     'fundamental-rights-constitution': {
       slug: 'fundamental-rights-constitution',
-      title: 'Fundamental Rights — Constitutional Protections in India',
+      title: 'Fundamental Rights - Constitutional Protections in India',
       category: 'Fundamental Rights',
       jurisdiction: 'IN',
       sourceReference: 'Constitution of India, Part III · Legislative Department',

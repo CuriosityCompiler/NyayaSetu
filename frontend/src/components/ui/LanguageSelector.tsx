@@ -27,7 +27,7 @@ export function LanguageSelector({ className }: { className?: string }) {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-text-primary bg-surface border border-border rounded-lg hover:border-border-hover hover:text-accent transition-colors duration-150"
+        className="locale-label inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-text-primary bg-surface border border-border rounded-lg hover:border-border-hover hover:text-accent transition-colors duration-150"
         aria-haspopup="true"
         aria-expanded={isOpen}
       >

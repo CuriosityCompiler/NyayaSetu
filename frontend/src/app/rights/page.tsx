@@ -20,7 +20,7 @@ export default function RightsPage() {
       id: '1',
       slug: 'right-to-information-rti',
       category: 'Transparency',
-      title: 'Right to Information (RTI) — How to Seek Government Records',
+      title: 'Right to Information (RTI) - How to Seek Government Records',
       summary:
         'The RTI Act empowers every Indian citizen to request information, inspect public work, and obtain certified government records within 30 days for a nominal fee of ₹10.',
       sourceReference: 'RTI Act 2005 (Act No. 22 of 2005)',
@@ -30,7 +30,7 @@ export default function RightsPage() {
       id: '2',
       slug: 'free-legal-aid-eligibility',
       category: 'Legal Aid & Justice',
-      title: 'Free Legal Aid in India — Who Qualifies and How to Apply',
+      title: 'Free Legal Aid in India - Who Qualifies and How to Apply',
       summary:
         'Under Section 12 of the Legal Services Authorities Act, eligible citizens including women, children, SC/ST individuals, persons with disabilities, and low-income earners are provided free legal counsel and court fee waivers.',
       sourceReference: 'Legal Services Authorities Act, 1987 (Sec. 12)',
@@ -40,7 +40,7 @@ export default function RightsPage() {
       id: '3',
       slug: 'protection-of-women-domestic-violence',
       category: 'Women & Family',
-      title: 'Protection from Domestic Violence — Immediate Relief & Rights',
+      title: 'Protection from Domestic Violence - Immediate Relief & Rights',
       summary:
         'PWDVA 2005 provides women protection against physical, emotional, sexual, and economic abuse in shared households, guaranteeing right to residence, protection orders, and monetary relief.',
       sourceReference: 'PWDVA, 2005 · indiacode.nic.in',
@@ -50,7 +50,7 @@ export default function RightsPage() {
       id: '4',
       slug: 'consumer-protection-rights',
       category: 'Consumer Rights',
-      title: 'Consumer Protection — Fighting Defective Products & Misleading Ads',
+      title: 'Consumer Protection - Fighting Defective Products & Misleading Ads',
       summary:
         'Under CPA 2019, consumers can file online complaints via e-Daakhil without hiring a lawyer, claiming compensation for defective goods, deficiency of service, and unfair trade practices.',
       sourceReference: 'Consumer Protection Act, 2019 · e-daakhil.nic.in',
@@ -60,7 +60,7 @@ export default function RightsPage() {
       id: '5',
       slug: 'senior-citizens-maintenance-welfare',
       category: 'Elder Rights',
-      title: 'Senior Citizens Rights — Maintenance and Eviction Protection',
+      title: 'Senior Citizens Rights - Maintenance and Eviction Protection',
       summary:
         'Senior citizens (age 60+) and parents can claim monthly maintenance from children or legal heirs through simplified Maintenance Tribunals, with decisions mandated within 90 days.',
       sourceReference: 'Maintenance and Welfare of Parents Act, 2007',
@@ -70,7 +70,7 @@ export default function RightsPage() {
       id: '6',
       slug: 'fundamental-rights-constitution',
       category: 'Fundamental Rights',
-      title: 'Fundamental Rights — Constitutional Protections in India',
+      title: 'Fundamental Rights - Constitutional Protections in India',
       summary:
         'Part III of the Constitution protects equality, freedoms, life and personal liberty, freedom of religion, and access to constitutional remedies.',
       sourceReference: 'Constitution of India, Part III',

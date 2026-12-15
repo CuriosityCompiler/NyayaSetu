@@ -3,315 +3,300 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  Shield,
-  MapPin,
-  FileText,
-  PhoneCall,
-  Sparkles,
   ArrowRight,
-  ShieldCheck,
   Building2,
-  Scale,
-  Users,
   CheckCircle2,
   ExternalLink,
+  FileText,
+  MapPin,
+  PhoneCall,
+  Shield,
+  ShieldCheck,
 } from 'lucide-react';
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import { useI18n } from '@/lib/i18n';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { QuickActionCard } from '@/components/dashboard/QuickActionCard';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 
 export default function HomePage() {
   const { t } = useI18n();
+  const shouldReduceMotion = useReducedMotion();
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const springX = useSpring(pointerX, { stiffness: 140, damping: 18, mass: 0.8 });
+  const springY = useSpring(pointerY, { stiffness: 140, damping: 18, mass: 0.8 });
+  const rotateY = useTransform(springX, [-0.5, 0.5], [-2.5, 2.5]);
+  const rotateX = useTransform(springY, [-0.5, 0.5], [2.5, -2.5]);
+
+  const handlePreviewPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (shouldReduceMotion || event.pointerType !== 'mouse') return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    pointerX.set((event.clientX - bounds.left) / bounds.width - 0.5);
+    pointerY.set((event.clientY - bounds.top) / bounds.height - 0.5);
+  };
+
+  const resetPreview = () => {
+    pointerX.set(0);
+    pointerY.set(0);
+  };
 
   return (
-    <div className="w-full flex flex-col items-center">
-      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-14">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_20rem] items-end gap-10 lg:gap-14">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-semibold tracking-wide mb-6">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{t('hero.badge')}</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-text-primary tracking-[-0.04em] max-w-4xl leading-[1.06]">
-              {t('hero.title')}
-            </h1>
-
-            <p className="mt-5 text-base sm:text-lg text-text-sub max-w-2xl leading-relaxed">
-              {t('hero.subtitle')}
-            </p>
-
-            <div className="mt-7 flex flex-wrap justify-start gap-3">
-              <Link
-                href="/rights"
-                className="rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-accent-muted active:scale-[0.98]"
-              >
-                {t('home.exploreRights')}
-              </Link>
-              <Link
-                href="/legal-aid"
-                className="rounded-lg border border-border bg-surface px-5 py-3 text-sm font-semibold text-text-primary transition-colors hover:border-accent/40 hover:bg-surface-elevated active:scale-[0.98]"
-              >
-                {t('home.findAid')}
-              </Link>
-            </div>
-
-            <div className="mt-8 w-full flex justify-start">
-              <SearchBar />
-            </div>
-          </div>
-
-          <aside className="hidden lg:block rounded-2xl border border-border bg-surface p-7 shadow-card">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent">
-              <PhoneCall className="h-5 w-5" />
-            </div>
-            <p className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-text-sub">
-              {t('home.needHelp')}
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-text-primary">
-              {t('home.freeAidCall')}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-text-sub">
-              {t('home.helplineDesc')}
-            </p>
-            <a
-              href="tel:15100"
-              className="mt-6 inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-accent hover:text-accent-muted"
+    <div className="w-full">
+      <section className="border-b border-border/80">
+        <div className="mx-auto max-w-7xl px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:px-8 lg:pb-24 lg:pt-20">
+          <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
             >
-              {t('home.call')} <ArrowRight className="h-4 w-4" />
-            </a>
-            <div className="mt-6 border-t border-border pt-4 text-xs text-text-sub">
-              {t('home.freeTollFree')}
-            </div>
-          </aside>
-        </div>
+              <div className="locale-label mb-8 text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+                {t('hero.badge')}
+              </div>
 
-        <div className="mt-14 w-full grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-left">
-          <div className="bg-surface border border-border p-5 rounded-xl hover:border-border-hover transition-colors">
-            <span className="text-[11px] font-medium text-text-sub uppercase tracking-wider block">
-              {t('home.nationalHelpline')}
-            </span>
-            <div className="text-xl sm:text-2xl font-bold text-accent mt-1 flex items-center gap-1.5">
-              <PhoneCall className="w-5 h-5 text-accent" /> 15100
-            </div>
-            <span className="text-[10px] text-text-sub mt-0.5 block">{t('home.legalAdvice')}</span>
+              <h1 className="locale-hero max-w-4xl text-[clamp(3.25rem,8vw,7rem)] font-semibold leading-[0.88] tracking-[-0.065em] text-text-primary">
+                {t('hero.title')}
+              </h1>
+
+              <p className="locale-copy mt-7 max-w-2xl text-base leading-7 text-text-sub sm:text-lg sm:leading-8">
+                {t('hero.subtitle')}
+              </p>
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/rights"
+                  className="locale-button inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-accent-muted active:scale-[0.98]"
+                >
+                  {t('home.exploreRights')}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/legal-aid"
+                  className="locale-button inline-flex items-center rounded-md border border-border bg-surface px-5 py-3 text-sm font-semibold text-text-primary transition-colors hover:border-accent/50 hover:text-accent active:scale-[0.98]"
+                >
+                  {t('home.findAid')}
+                </Link>
+              </div>
+
+              <div className="mt-10 max-w-3xl">
+                <SearchBar />
+              </div>
+            </motion.div>
+
+            <motion.aside
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.08, ease: [0.23, 1, 0.32, 1] }}
+              className="relative border-l border-border pl-6 sm:pl-8 lg:mt-24"
+            >
+              <div className="absolute -left-[5px] top-0 h-2.5 w-2.5 rounded-full bg-accent" />
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-sub">
+                {t('home.needHelp')}
+              </p>
+              <p className="mt-5 text-5xl font-semibold tracking-[-0.04em] text-text-primary">
+                15100
+              </p>
+              <h2 className="locale-card-heading mt-3 max-w-xs text-xl font-semibold tracking-tight text-text-primary">
+                {t('home.freeAidCall')}
+              </h2>
+              <p className="locale-copy mt-3 max-w-sm text-sm leading-6 text-text-sub">
+                {t('home.helplineDesc')}
+              </p>
+              <a
+                href="tel:15100"
+                className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:text-accent-muted"
+              >
+                <PhoneCall className="h-4 w-4" />
+                {t('home.call')}
+                <ArrowRight className="h-4 w-4" />
+              </a>
+              <div className="mt-8 border-t border-border pt-4 text-xs text-text-sub">
+                {t('home.freeTollFree')}
+              </div>
+            </motion.aside>
           </div>
 
-          <div className="bg-surface border border-border p-5 rounded-xl hover:border-border-hover transition-colors">
-            <span className="text-[11px] font-medium text-text-sub uppercase tracking-wider block">
-              {t('home.authorities')}
-            </span>
-            <div className="text-xl sm:text-2xl font-bold text-text-primary mt-1">
-              {t('home.states')}
-            </div>
-            <span className="text-[10px] text-text-sub mt-0.5 block">{t('home.nalsa')}</span>
-          </div>
-
-          <div className="bg-surface border border-border p-5 rounded-xl hover:border-border-hover transition-colors">
-            <span className="text-[11px] font-medium text-text-sub uppercase tracking-wider block">
-              {t('home.languageAccess')}
-            </span>
-            <div className="text-xl sm:text-2xl font-bold text-text-primary mt-1">
-              {t('home.languages')}
-            </div>
-            <span className="text-[10px] text-text-sub mt-0.5 block">EN, KN, TA, TE, HI, MR</span>
-          </div>
-
-          <div className="bg-surface border border-border p-5 rounded-xl hover:border-border-hover transition-colors">
-            <span className="text-[11px] font-medium text-text-sub uppercase tracking-wider block">
-              {t('home.citizenCost')}
-            </span>
-            <div className="text-xl sm:text-2xl font-bold text-accent mt-1">
-              {t('home.free')}
-            </div>
-            <span className="text-[10px] text-text-sub mt-0.5 block">{t('home.act')}</span>
+          <div className="mt-16 grid grid-cols-2 border-y border-border sm:grid-cols-4 lg:mt-20">
+            {[
+              [t('home.nationalHelpline'), '15100', t('home.legalAdvice')],
+              [t('home.authorities'), t('home.states'), t('home.nalsa')],
+              [t('home.languageAccess'), t('home.languages'), 'EN, KN, TA, TE, HI, MR'],
+              [t('home.citizenCost'), t('home.free'), t('home.act')],
+            ].map(([label, value, detail], index) => (
+              <div
+                key={label}
+                className={`py-5 sm:px-6 ${index % 2 === 0 ? 'border-r border-border' : ''} ${
+                  index > 1 ? 'border-t border-border sm:border-t-0' : ''
+                } ${index > 0 ? 'sm:border-l sm:border-border' : ''}`}
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-text-sub">
+                  {label}
+                </p>
+                <p className="locale-stat mt-2 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">
+                  {value}
+                </p>
+                <p className="mt-1 text-[11px] text-text-sub">{detail}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ─── Four Primary Cards Section ─────────────────────────────── */}
-      <section className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+        <div className="grid gap-8 border-b border-border pb-8 sm:grid-cols-[1fr_24rem] sm:items-end">
           <div>
-            <span className="text-xs font-bold text-accent uppercase tracking-wider">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
               {t('home.gateway')}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight mt-1">
+            </p>
+            <h2 className="locale-section-heading mt-3 max-w-2xl text-3xl font-semibold tracking-[-0.04em] text-text-primary sm:text-5xl">
               {t('home.pathways')}
             </h2>
           </div>
-          <p className="text-xs text-text-sub max-w-md">
+          <p className="locale-copy text-sm leading-6 text-text-sub">
             {t('home.pathwaysDesc')}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="mt-8 grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
           <QuickActionCard
+            number="01"
             title={t('card.rights.title')}
             description={t('card.rights.desc')}
             ctaText={t('card.rights.cta')}
             href="/rights"
-            icon={<Shield className="w-6 h-6" />}
-            badge={t('home.verified')}
+            icon={<Shield className="h-5 w-5" />}
           />
-
           <QuickActionCard
+            number="02"
             title={t('card.aid.title')}
             description={t('card.aid.desc')}
             ctaText={t('card.aid.cta')}
             href="/legal-aid"
-            icon={<MapPin className="w-6 h-6" />}
-            badge={t('home.directory')}
+            icon={<MapPin className="h-5 w-5" />}
           />
-
           <QuickActionCard
+            number="03"
             title={t('card.howTo.title')}
             description={t('card.howTo.desc')}
             ctaText={t('card.howTo.cta')}
             href="/how-to"
-            icon={<FileText className="w-6 h-6" />}
-            badge={t('home.stepByStep')}
+            icon={<FileText className="h-5 w-5" />}
           />
-
           <QuickActionCard
+            number="04"
             title={t('card.official.title')}
             description={t('card.official.desc')}
             ctaText={t('card.official.cta')}
             href="/sources"
-            icon={<Building2 className="w-6 h-6" />}
-            badge={t('home.government')}
+            icon={<Building2 className="h-5 w-5" />}
           />
         </div>
       </section>
 
-      {/* ─── NyayaMitra Assistant Spotlight ─────────────────────────── */}
-      <section className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <div className="rounded-2xl bg-surface border border-border p-8 sm:p-10 shadow-card overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
-            <div className="lg:col-span-2 space-y-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{t('home.groundedAi')}</span>
-              </div>
+      <section className="border-y border-border bg-base">
+        <div className="mx-auto grid max-w-7xl lg:grid-cols-2">
+          <div className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+              {t('home.groundedAi')}
+            </div>
+            <h2 className="locale-section-heading mt-5 max-w-xl text-3xl font-semibold tracking-[-0.04em] text-text-primary sm:text-5xl">
+              {t('assistant.title')}
+            </h2>
+            <p className="locale-copy mt-5 max-w-xl text-sm leading-7 text-text-secondary sm:text-base">
+              {t('assistant.desc')}
+            </p>
 
-              <h3 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">
-                {t('assistant.title')}
-              </h3>
-
-              <p className="text-sm text-text-sub leading-relaxed max-w-2xl">
-                {t('assistant.desc')}
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs text-text-primary">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>{t('assistant.f1')}</span>
+            <div className="mt-8 space-y-3">
+              {[t('assistant.f1'), t('assistant.f2'), t('assistant.f3')].map((feature) => (
+                <div key={feature} className="flex items-center gap-3 text-sm text-text-secondary">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+                  {feature}
                 </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>{t('assistant.f2')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>{t('assistant.f3')}</span>
-                </div>
-              </div>
+              ))}
             </div>
 
-            <div className="flex flex-col gap-3 lg:items-end justify-center">
-              <Link href="/assistant">
-                <Button size="lg" variant="primary" rightIcon={<ArrowRight className="w-4 h-4 ml-1" />}>
-                  {t('assistant.cta')}
-                </Button>
-              </Link>
-              <span className="text-[11px] text-text-sub">
-                {t('home.createAccount')}
-              </span>
-            </div>
+            <Link
+              href="/assistant"
+              className="locale-button mt-9 inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-accent-muted active:scale-[0.98]"
+            >
+              {t('assistant.cta')}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="border-t border-border bg-base px-4 py-16 sm:px-6 lg:border-l lg:border-t-0 lg:px-8 lg:py-24">
+            <motion.div
+              onPointerMove={handlePreviewPointerMove}
+              onPointerLeave={resetPreview}
+              style={{
+                rotateX: shouldReduceMotion ? 0 : rotateX,
+                rotateY: shouldReduceMotion ? 0 : rotateY,
+                transformPerspective: 900,
+              }}
+              className="mx-auto max-w-lg border border-border bg-surface p-5 shadow-panel"
+            >
+              <div className="border-b border-border pb-4">
+                <p className="text-sm font-semibold text-text-primary">NyayaMitra</p>
+                <p className="text text-text-sub">Official-source guidance</p>
+              </div>
+              <div className="mt-5 ml-auto max-w-[85%] rounded-lg rounded-tr-sm bg-accent px-4 py-3 text-sm leading-6 text-text-inverse">
+                I need to understand my rights at work.
+              </div>
+              <div className="mt-4 max-w-[90%] rounded-lg rounded-tl-sm border border-border bg-surface-elevated px-4 py-3 text-sm leading-6 text-text-secondary">
+                I can help you identify the relevant labour protections and point you to the official rules.
+              </div>
+              <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-xs text-text-sub">
+                <ShieldCheck className="h-4 w-4 text-accent" />
+                Responses cite official sources
+              </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ─── Official Sources Hierarchy Showcase ────────────────────── */}
-      <section className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 mb-12">
-        <div className="text-center max-w-2xl mx-auto mb-8">
-          <span className="text-xs font-bold text-accent uppercase tracking-wider">
-            {t('home.contentPolicy')}
-          </span>
-          <h2 className="text-2xl font-bold text-text-primary tracking-tight mt-1">
-            {t('home.officialRepositories')}
-          </h2>
-          <p className="text-xs text-text-sub mt-2">
-            {t('home.sourcePolicy')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <a
-            href="https://nalsa.gov.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block p-5 rounded-xl bg-surface border border-border hover:border-accent/40 transition-colors"
-          >
-            <div className="flex items-center justify-between text-text-sub">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-wider">Primary Source</span>
-              <ExternalLink className="w-3.5 h-3.5 group-hover:text-accent transition-colors" />
-            </div>
-            <h4 className="text-sm font-bold text-text-primary mt-2">NALSA Legal Aid</h4>
-            <p className="text-xs text-text-sub mt-1 leading-relaxed">
-              Official eligibility criteria, application rules, and 15100 helpline registry.
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+        <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+              {t('home.contentPolicy')}
             </p>
-          </a>
-
-          <a
-            href="https://indiacode.nic.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block p-5 rounded-xl bg-surface border border-border hover:border-accent/40 transition-colors"
-          >
-            <div className="flex items-center justify-between text-text-sub">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-wider">Statutory Act</span>
-              <ExternalLink className="w-3.5 h-3.5 group-hover:text-accent transition-colors" />
-            </div>
-            <h4 className="text-sm font-bold text-text-primary mt-2">India Code Portal</h4>
-            <p className="text-xs text-text-sub mt-1 leading-relaxed">
-              Official Central Acts, legislative gazette notifications, and procedural rules.
+            <h2 className="locale-section-heading mt-3 text-3xl font-semibold tracking-[-0.04em] text-text-primary sm:text-4xl">
+              {t('home.officialRepositories')}
+            </h2>
+            <p className="locale-copy mt-4 text-sm leading-6 text-text-sub">
+              {t('home.sourcePolicy')}
             </p>
-          </a>
+          </div>
 
-          <a
-            href="https://karnataka.nalsa.gov.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block p-5 rounded-xl bg-surface border border-border hover:border-accent/40 transition-colors"
-          >
-            <div className="flex items-center justify-between text-text-sub">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-wider">State SLSA</span>
-              <ExternalLink className="w-3.5 h-3.5 group-hover:text-accent transition-colors" />
-            </div>
-            <h4 className="text-sm font-bold text-text-primary mt-2">Karnataka SLSA</h4>
-            <p className="text-xs text-text-sub mt-1 leading-relaxed">
-              District and Taluk legal aid clinics, Nyaya Degula contacts, and Lok Adalat schedules.
-            </p>
-          </a>
-
-          <a
-            href="https://ecourts.gov.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block p-5 rounded-xl bg-surface border border-border hover:border-accent/40 transition-colors"
-          >
-            <div className="flex items-center justify-between text-text-sub">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-wider">Judicial System</span>
-              <ExternalLink className="w-3.5 h-3.5 group-hover:text-accent transition-colors" />
-            </div>
-            <h4 className="text-sm font-bold text-text-primary mt-2">e-Courts National</h4>
-            <p className="text-xs text-text-sub mt-1 leading-relaxed">
-              Case status search, court cause lists, and electronic court filing channels.
-            </p>
-          </a>
+          <div className="border-t border-border">
+            {[
+              ['NALSA Legal Aid', 'nalsa.gov.in', 'https://nalsa.gov.in', 'Primary Source'],
+              ['India Code Portal', 'indiacode.nic.in', 'https://indiacode.nic.in', 'Statutory Act'],
+              ['Karnataka SLSA', 'karnataka.nalsa.gov.in', 'https://karnataka.nalsa.gov.in', 'State SLSA'],
+              ['e-Courts National', 'ecourts.gov.in', 'https://ecourts.gov.in', 'Judicial System'],
+            ].map(([name, domain, href, type]) => (
+              <a
+                key={domain}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group grid gap-3 border-b border-border py-5 transition-colors hover:text-accent sm:grid-cols-[1fr_1fr_auto] sm:items-center"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-text-primary group-hover:text-accent">{name}</p>
+                  <p className="mt-1 text-xs text-text-sub">{domain}</p>
+                </div>
+                <p className="text-xs uppercase tracking-[0.12em] text-text-sub">{type}</p>
+                <ExternalLink className="h-4 w-4 text-text-sub transition-colors group-hover:text-accent" />
+              </a>
+            ))}
+          </div>
         </div>
       </section>
     </div>

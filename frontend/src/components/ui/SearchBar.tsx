@@ -48,14 +48,14 @@ export function SearchBar({ initialQuery = '', className, showTags = true }: Sea
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('search.placeholder')}
-          className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-sub/60 focus:outline-none pr-3 py-2"
+          className="locale-copy w-full bg-transparent text-sm text-text-primary placeholder:text-text-sub/60 focus:outline-none pr-3 py-2"
         />
         <Button
           type="submit"
           size="md"
           variant="primary"
           rightIcon={<ArrowRight className="w-4 h-4 ml-1" />}
-          className="shrink-0"
+          className="locale-button shrink-0"
         >
           {t('search.button')}
         </Button>
@@ -69,7 +69,7 @@ export function SearchBar({ initialQuery = '', className, showTags = true }: Sea
               key={tag.query}
               type="button"
               onClick={() => handleTagClick(tag.query)}
-              className="bg-surface-elevated/70 hover:bg-surface-hover hover:text-accent border border-border/80 px-2.5 py-1 rounded-md transition-colors duration-150"
+              className="locale-label bg-surface-elevated/70 hover:bg-surface-hover hover:text-accent border border-border/80 px-2.5 py-1 rounded-md transition-colors duration-150"
             >
               {tag.label}
             </button>

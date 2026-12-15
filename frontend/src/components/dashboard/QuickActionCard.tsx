@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { Card } from '../ui/Card';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 interface QuickActionCardProps {
@@ -13,6 +13,7 @@ interface QuickActionCardProps {
   href: string;
   icon: React.ReactNode;
   badge?: string;
+  number?: string;
   className?: string;
 }
 
@@ -23,43 +24,47 @@ export function QuickActionCard({
   href,
   icon,
   badge,
+  number,
   className,
 }: QuickActionCardProps) {
   return (
-    <Link href={href} className="block group h-full">
-      <Card
-        variant="interactive"
-        className={cn(
-          'h-full flex flex-col justify-between p-6 bg-surface border border-border group-hover:border-accent/40 transition-all duration-200',
-          className,
-        )}
+    <Link
+      href={href}
+      className={cn(
+        'group flex min-h-[21rem] flex-col justify-between bg-surface p-6 transition-colors hover:bg-surface-elevated sm:p-7',
+        className,
+      )}
+    >
+      <motion.div
+        className="flex h-full flex-col justify-between"
+        whileTap={{ scale: 0.985 }}
+        transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
       >
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-surface-elevated border border-border group-hover:border-accent/40 flex items-center justify-center text-accent transition-all duration-300 group-hover:scale-105">
+          <div className="flex items-start justify-between">
+            <span className="text-xs font-semibold tabular-nums tracking-[0.16em] text-text-sub">
+              {number}
+            </span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent">
               {icon}
             </div>
-            {badge && (
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
-                {badge}
-              </span>
-            )}
           </div>
-
-          <h3 className="text-lg font-bold text-text-primary tracking-tight group-hover:text-accent transition-colors">
+          {badge && (
+            <span className="mt-5 inline-flex text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
+              {badge}
+            </span>
+          )}
+          <h3 className="locale-card-heading mt-10 text-xl font-semibold tracking-tight text-text-primary group-hover:text-accent">
             {title}
           </h3>
-
-          <p className="text-xs text-text-sub mt-2 leading-relaxed">
-            {description}
-          </p>
+          <p className="locale-copy mt-3 text-sm leading-6 text-text-sub">{description}</p>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between text-xs font-semibold text-accent">
+        <div className="locale-button mt-8 flex items-center justify-between border-t border-border pt-4 text-xs font-semibold text-accent">
           <span>{ctaText}</span>
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
         </div>
-      </Card>
+      </motion.div>
     </Link>
   );
 }

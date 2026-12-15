@@ -38,7 +38,7 @@ const HELPLINE_CITATION: StaticChatCitation = {
 
 const RESOURCES: readonly StaticChatResource[] = [
   {
-    title: 'Right to Information (RTI) — How to Seek Government Records',
+    title: 'Right to Information (RTI) - How to Seek Government Records',
     category: 'Transparency & Governance',
     summary:
       'The RTI Act lets citizens request information held by public authorities. The usual response period is 30 days; a life-or-liberty request has a shorter statutory timeline.',
@@ -56,7 +56,7 @@ const RESOURCES: readonly StaticChatResource[] = [
     ],
   },
   {
-    title: 'Free Legal Aid in India — Who Qualifies and How to Apply',
+    title: 'Free Legal Aid in India - Who Qualifies and How to Apply',
     category: 'Legal Aid & Justice',
     summary:
       'The Legal Services Authorities Act provides free legal services to eligible people. Eligibility includes specified groups and may also depend on income limits set by law and state rules.',
@@ -67,7 +67,7 @@ const RESOURCES: readonly StaticChatResource[] = [
     citations: [HELPLINE_CITATION],
   },
   {
-    title: 'Protection from Domestic Violence — Immediate Relief & Rights',
+    title: 'Protection from Domestic Violence - Immediate Relief & Rights',
     category: 'Women & Family Rights',
     summary:
       'The Protection of Women from Domestic Violence Act, 2005 provides legal remedies that can include protection, residence, and monetary-relief orders.',
@@ -91,7 +91,7 @@ const RESOURCES: readonly StaticChatResource[] = [
     ],
   },
   {
-    title: 'Consumer Protection — Defective Products & Misleading Ads',
+    title: 'Consumer Protection - Defective Products & Misleading Ads',
     category: 'Consumer Rights',
     summary:
       'The Consumer Protection Act, 2019 provides remedies for issues such as defective goods, deficient services, and unfair trade practices.',
@@ -110,7 +110,7 @@ const RESOURCES: readonly StaticChatResource[] = [
     ],
   },
   {
-    title: 'Fundamental Rights — Constitutional Protections in India',
+    title: 'Fundamental Rights - Constitutional Protections in India',
     category: 'Fundamental Rights',
     summary:
       'Part III of the Constitution protects equality, specified freedoms, life and personal liberty, and access to constitutional remedies. The scope of each right depends on the facts and applicable law.',

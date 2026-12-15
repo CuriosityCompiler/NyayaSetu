@@ -58,7 +58,7 @@ export default function ReviewQueuePage() {
       createdAt: '2026-10-24T16:00:00Z',
       translations: [
         {
-          title: 'Rights of Persons with Disabilities — Reservation & Accessibility',
+          title: 'Rights of Persons with Disabilities - Reservation & Accessibility',
           summary:
             'Expands recognized disabilities from 7 to 21 types, guarantees 4% job reservation in government establishments and 5% higher education quota, and penalizes discrimination.',
           body:
@@ -121,7 +121,7 @@ export default function ReviewQueuePage() {
               Editorial Review Queue
             </h1>
             <p className="text-xs text-text-sub mt-1">
-              Statutory verification gate — verify citations against India Code before approving for citizen view.
+              Statutory verification gate - verify citations against India Code before approving for citizen view.
             </p>
           </div>
           <Badge variant="verified">Empanelled Reviewer Role</Badge>

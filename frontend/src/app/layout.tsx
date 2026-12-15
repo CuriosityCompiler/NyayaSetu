@@ -8,7 +8,7 @@ import { SessionProvider } from '@/components/auth/SessionProvider';
 import Script from 'next/script';
 
 export const metadata: Metadata = {
-  title: 'NyayaSetu — Legal Aid & Rights Awareness Portal',
+  title: 'NyayaSetu - Legal Aid & Rights Awareness Portal',
   description:
     'A secure, multilingual portal helping Indian citizens understand their legal rights and access free, genuine government legal aid under NALSA.',
   keywords: [
@@ -20,6 +20,10 @@ export const metadata: Metadata = {
     'District Legal Services Authority',
     'Legal Rights Portal',
   ],
+  other: {
+    'page-type': 'software',
+    'site-kind': 'software',
+  },
   authors: [{ name: 'NyayaSetu Initiative' }],
   icons: {
     icon: '/favicon.ico',
@@ -32,7 +36,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      data-locale="en"
+      data-type="software"
+      data-radius="soft"
+      data-buttons="solid"
+      data-motion="quiet"
+    >
       <body className="min-h-screen bg-base text-text-primary flex flex-col antialiased selection:bg-accent/30 selection:text-text-primary">
         <Script id="theme-preference" strategy="beforeInteractive">
           {`(function () {
