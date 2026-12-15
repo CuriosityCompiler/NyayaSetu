@@ -40,6 +40,9 @@ desktop.ini
 coverage/
 .nyc_output/
 
+# ─── Local design skill artifacts ─────────────────────────────────────
+.taste-skill/
+
 # ─── Logs ─────────────────────────────────────────────────────────────
 *.log
 npm-debug.log*
