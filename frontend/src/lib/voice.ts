@@ -203,7 +203,7 @@ export function useVoiceInput({
   }, [cleanupRecognition, clearRequestTimeout]);
 
   const startRecording = useCallback(
-    async (currentInput: string) => {
+    (currentInput: string) => {
       const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
       if (!SpeechRecognitionCtor) {
         setIsSupported(false);
@@ -233,44 +233,9 @@ export function useVoiceInput({
       erroredRef.current = false;
       startedRef.current = false;
 
-      // Acquire microphone permission explicitly first so SpeechRecognition
-      // does not stall on the initial browser permission prompt.
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.mediaDevices?.getUserMedia
-      ) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-          });
-          stream.getTracks().forEach((track) => track.stop());
-        } catch (err) {
-          if (sessionTokenRef.current !== sessionToken) return;
-          const errName = err instanceof Error ? err.name : '';
-          setStatus('error');
-          if (
-            errName === 'NotAllowedError' ||
-            errName === 'PermissionDeniedError'
-          ) {
-            setErrorKey('voice.error.permission');
-          } else if (
-            errName === 'NotFoundError' ||
-            errName === 'DevicesNotFoundError' ||
-            errName === 'NotReadableError'
-          ) {
-            setErrorKey('voice.error.noMic');
-          } else {
-            setErrorKey('voice.error.permission');
-          }
-          return;
-        }
-      }
-
-      if (sessionTokenRef.current !== sessionToken) return;
-
       try {
         const recognition = new SpeechRecognitionCtor();
-        recognition.continuous = true;
+        recognition.continuous = false;
         recognition.interimResults = true;
         recognition.maxAlternatives = 1;
         recognition.lang = LOCALE_SPEECH_MAP[locale] || 'en-IN';
@@ -342,8 +307,10 @@ export function useVoiceInput({
             setStatus('error');
             setErrorKey('voice.error.timeout');
           }
-        }, 7000);
+        }, 12000);
 
+        // Must be called synchronously inside the click handler so the browser
+        // preserves the user gesture and starts SpeechRecognition immediately.
         recognition.start();
       } catch {
         cleanupRecognition();
@@ -365,7 +332,7 @@ export function useVoiceInput({
       if (status === 'recording' || status === 'requesting') {
         stopRecording();
       } else {
-        void startRecording(currentInput);
+        startRecording(currentInput);
       }
     },
     [startRecording, status, stopRecording],
