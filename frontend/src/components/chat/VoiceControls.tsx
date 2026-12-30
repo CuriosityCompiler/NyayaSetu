@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useI18n } from '@/lib/i18n';
+import { LANGUAGES, SupportedLocale, useI18n } from '@/lib/i18n';
 import type { VoiceInputStatus, VoicePlaybackState } from '@/lib/voice';
 
 interface MicButtonProps {
@@ -244,4 +244,37 @@ export function VoiceStatusBanner({
   }
 
   return null;
+}
+
+interface VoiceLanguageSelectProps {
+  locale: SupportedLocale;
+  compact?: boolean;
+  onChange: (nextLocale: SupportedLocale) => void;
+}
+
+export function VoiceLanguageSelect({
+  locale,
+  compact = false,
+  onChange,
+}: VoiceLanguageSelectProps) {
+  const { t } = useI18n();
+
+  return (
+    <select
+      value={locale}
+      onChange={(e) => onChange(e.target.value as SupportedLocale)}
+      aria-label={t('voice.languageLabel')}
+      title={t('voice.languageLabel')}
+      className={cn(
+        'rounded-lg border border-border bg-surface text-text-primary font-medium focus:outline-none focus:border-accent transition-colors cursor-pointer',
+        compact ? 'px-1.5 py-1 text-[10px]' : 'px-2 py-1 text-xs',
+      )}
+    >
+      {LANGUAGES.map((lang) => (
+        <option key={lang.code} value={lang.code}>
+          {lang.nativeName}
+        </option>
+      ))}
+    </select>
+  );
 }

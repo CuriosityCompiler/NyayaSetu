@@ -30,6 +30,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'Could not complete voice transcription. You can type your question directly.',
     'voice.error.unsupported':
       'Voice input is not supported in this browser. Please use Chrome, Edge, or Safari, or type your question.',
+    'voice.error.timeout':
+      'Microphone did not respond in time. Please check browser mic permissions or try again.',
+    'voice.error.langUnsupported':
+      'Speech recognition for this language is not available in your current browser.',
+    'voice.languageLabel': 'Voice & chat language',
+    'voice.languageSwitched':
+      'Switched to English. Both voice input and spoken responses are now in English. How can I help you?',
     'chat.newConversation': 'New Chat',
     'chat.history': 'Conversation History',
     'chat.noHistory': 'No saved conversations yet.',
@@ -64,6 +71,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'वॉइस ट्रांसक्रिप्शन पूरा नहीं हो सका। आप अपना प्रश्न टाइप कर सकते हैं।',
     'voice.error.unsupported':
       'इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है। कृपया Chrome, Edge या Safari का उपयोग करें या टाइप करें।',
+    'voice.error.timeout':
+      'माइक्रोफ़ोन ने समय पर प्रतिक्रिया नहीं दी। कृपया ब्राउज़र की माइक्रोफ़ोन अनुमति जांचें और पुनः प्रयास करें।',
+    'voice.error.langUnsupported':
+      'आपके वर्तमान ब्राउज़र में इस भाषा के लिए वॉइस पहचान उपलब्ध नहीं है।',
+    'voice.languageLabel': 'आवाज़ और चैट भाषा',
+    'voice.languageSwitched':
+      'भाषा हिन्दी में बदल दी गई है। अब वॉइस इनपुट और बोलने वाले उत्तर हिन्दी में होंगे। मैं आपकी क्या सहायता कर सकता हूँ?',
     'chat.newConversation': 'नई बातचीत',
     'chat.history': 'बातचीत इतिहास',
     'chat.noHistory': 'अभी तक कोई सहेजी गई बातचीत नहीं है।',
@@ -98,6 +112,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'ಧ್ವನಿ ಲಿಪ್ಯಂತರ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಟೈಪ್ ಮಾಡಿ.',
     'voice.error.unsupported':
       'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ. Chrome, Edge ಅಥವಾ Safari ಬಳಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
+    'voice.error.timeout':
+      'ಮೈಕ್ರೊಫೋನ್ ಸಮಯಕ್ಕೆ ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಬ್ರೌಸರ್ ಮೈಕ್ ಅನುಮತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    'voice.error.langUnsupported':
+      'ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಭಾಷೆಯ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ.',
+    'voice.languageLabel': 'ಧ್ವನಿ ಮತ್ತು ಚಾಟ್ ಭಾಷೆ',
+    'voice.languageSwitched':
+      'ಭಾಷೆಯನ್ನು ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗಿದೆ. ಈಗ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಮತ್ತು ಉತ್ತರಗಳು ಕನ್ನಡದಲ್ಲಿರುತ್ತವೆ. ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?',
     'chat.newConversation': 'ಹೊಸ ಸಂಭಾಷಣೆ',
     'chat.history': 'ಸಂಭಾಷಣೆ ಇತಿಹಾಸ',
     'chat.noHistory': 'ಇನ್ನೂ ಯಾವುದೇ ಉಳಿಸಿದ ಸಂಭಾಷಣೆಗಳಿಲ್ಲ.',
@@ -132,6 +153,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'குரல் எழுத்துப்பெயர்ப்பை முடிக்க முடியவில்லை. உங்கள் கேள்வியை தட்டச்சு செய்யவும்.',
     'voice.error.unsupported':
       'இந்த உலாவியில் குரல் உள்ளீடு ஆதரிக்கப்படவில்லை. Chrome, Edge அல்லது Safari பயன்படுத்தவும்.',
+    'voice.error.timeout':
+      'மைக்ரோஃபோன் நேரத்தில் பதிலளிக்கவில்லை. உலாவி மைக் அனுமதியைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+    'voice.error.langUnsupported':
+      'உங்கள் தற்போதைய உலாவியில் இந்த மொழிக்கான குரல் அங்கீகாரம் இல்லை.',
+    'voice.languageLabel': 'குரல் மற்றும் உரையாடல் மொழி',
+    'voice.languageSwitched':
+      'தமிழ் மொழிக்கு மாற்றப்பட்டது. இனி குரல் உள்ளீடும் பதில்களும் தமிழில் இருக்கும். நான் உங்களுக்கு எப்படி உதவ முடியும்?',
     'chat.newConversation': 'புதிய உரையாடல்',
     'chat.history': 'உரையாடல் வரலாறு',
     'chat.noHistory': 'சேமிக்கப்பட்ட உரையாடல்கள் இல்லை.',
@@ -166,6 +194,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'వాయిస్ ట్రాన్స్‌క్రిప్షన్ పూర్తి కాలేదు. దయచేసి టైప్ చేయండి.',
     'voice.error.unsupported':
       'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ పనిచేయదు. Chrome, Edge లేదా Safari ఉపయోగించండి.',
+    'voice.error.timeout':
+      'మైక్రోఫోన్ సమయానికి స్పందించలేదు. దయచేసి బ్రౌజర్ మైక్ అనుమతిని తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.',
+    'voice.error.langUnsupported':
+      'మీ ప్రస్తుత బ్రౌజర్‌లో ఈ భాషకు వాయిస్ గుర్తింపు అందుబాటులో లేదు.',
+    'voice.languageLabel': 'వాయిస్ మరియు చాట్ భాష',
+    'voice.languageSwitched':
+      'తెలుగు భాషలోకి మార్చబడింది. ఇప్పుడు వాయిస్ ఇన్‌పుట్ మరియు సమాధానాలు తెలుగులో ఉంటాయి. నేను మీకు ఎలా సహాయం చేయగలను?',
     'chat.newConversation': 'కొత్త చాట్',
     'chat.history': 'సంభాషణ చరిత్ర',
     'chat.noHistory': 'సేవ్ చేసిన సంభాషణలు లేవు.',
@@ -200,6 +235,13 @@ export const VOICE_TRANSLATIONS: Record<SupportedLocale, Record<string, string>>
       'व्हॉइस ट्रान्सक्रिप्शन पूर्ण होऊ शकले नाही. तुम्ही प्रश्न टाइप करू शकता.',
     'voice.error.unsupported':
       'या ब्राउझरमध्ये व्हॉइस इनपुट समर्थित नाही. कृपया Chrome, Edge किंवा Safari वापरा किंवा टाइप करा.',
+    'voice.error.timeout':
+      'मायक्रोफोनने वेळेत प्रतिसाद दिला नाही. कृपया ब्राउझरची माइक परवानगी तपासा आणि पुन्हा प्रयत्न करा.',
+    'voice.error.langUnsupported':
+      'तुमच्या सध्याच्या ब्राउझरमध्ये या भाषेसाठी व्हॉइस ओळख उपलब्ध नाही.',
+    'voice.languageLabel': 'आवाज आणि चैट भाषा',
+    'voice.languageSwitched':
+      'भाषा मराठीत बदलली आहे. आता व्हॉइस इनपुट आणि बोललेली उत्तरे मराठीत असतील. मी तुम्हाला कशी मदत करू शकतो?',
     'chat.newConversation': 'नवीन संभाषण',
     'chat.history': 'संभाषण इतिहास',
     'chat.noHistory': 'अद्याप कोणतीही जतन केलेली संभाषणे नाहीत.',

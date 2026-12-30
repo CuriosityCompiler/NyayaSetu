@@ -17,6 +17,7 @@ import { getChatErrorTranslationKey } from '@/lib/chat-error';
 import { ChatMessage } from '@/components/chat/ChatMessage';
 import {
   MicButton,
+  VoiceLanguageSelect,
   VoiceMuteButton,
   VoiceStatusBanner,
 } from '@/components/chat/VoiceControls';
@@ -25,6 +26,8 @@ import {
   useVoiceInput,
   useVoiceOutput,
 } from '@/lib/voice';
+import { detectLanguageSwitchCommand } from '@/lib/voice-language';
+import { VOICE_TRANSLATIONS } from '@/lib/voice-i18n';
 import {
   ChatConversation,
   ChatMessageItem,
@@ -59,7 +62,7 @@ function createWelcomeMessage(welcomeText: string, actions: string[]): ChatMessa
 }
 
 export default function AssistantPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, setLocale } = useI18n();
 
   const buildWelcome = useCallback(
     () =>
@@ -209,6 +212,8 @@ export default function AssistantPage() {
     }
 
     const resolvedSource = explicitSource ?? inputSource;
+    const langCommand = detectLanguageSwitchCommand(trimmed);
+    const activeLocale = langCommand?.targetLocale || locale;
 
     const userMsg: ChatMessageItem = {
       id: Date.now().toString(),
@@ -224,14 +229,47 @@ export default function AssistantPage() {
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setInputSource('text');
+
+    if (langCommand) {
+      voiceOutput.stop();
+      setLocale(langCommand.targetLocale);
+
+      if (!langCommand.remainingQuery) {
+        const botMsgId = (Date.now() + 1).toString();
+        const confirmationText =
+          VOICE_TRANSLATIONS[langCommand.targetLocale]['voice.languageSwitched'] ||
+          t('voice.languageSwitched');
+        const botMsg: ChatMessageItem = {
+          id: botMsgId,
+          role: 'assistant',
+          content: confirmationText,
+          sourceLanguage: langCommand.targetLocale,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        if (!voiceOutput.isMuted && voiceOutput.isSupported) {
+          voiceOutput.speak(
+            botMsgId,
+            confirmationText,
+            langCommand.targetLocale,
+          );
+        }
+        return;
+      }
+    }
+
+    const queryText = langCommand?.remainingQuery || trimmed;
     setIsLoading(true);
 
     try {
       const res = await api.post(
         '/chat/query',
         {
-          message: trimmed,
-          locale,
+          message: queryText,
+          locale: activeLocale,
         },
         { timeout: 210_000 },
       );
@@ -269,7 +307,11 @@ export default function AssistantPage() {
           botMsg.content,
           botMsg.resources,
         );
-        voiceOutput.speak(botMsgId, spokenText, botMsg.sourceLanguage || locale);
+        voiceOutput.speak(
+          botMsgId,
+          spokenText,
+          botMsg.sourceLanguage || activeLocale,
+        );
       }
     } catch (error) {
       const errorMsgId = (Date.now() + 1).toString();
@@ -313,12 +355,23 @@ export default function AssistantPage() {
                 <Bot className="w-5 h-5 text-accent" />
                 <span>{t('assistant.titlePage')}</span>
               </div>
-              <VoiceMuteButton
-                isMuted={voiceOutput.isMuted}
-                isSupported={voiceOutput.isSupported}
-                compact
-                onToggle={voiceOutput.toggleMute}
-              />
+              <div className="flex items-center gap-1.5">
+                <VoiceLanguageSelect
+                  locale={locale}
+                  compact
+                  onChange={(nextLocale) => {
+                    voiceInput.stopRecording();
+                    voiceOutput.stop();
+                    setLocale(nextLocale);
+                  }}
+                />
+                <VoiceMuteButton
+                  isMuted={voiceOutput.isMuted}
+                  isSupported={voiceOutput.isSupported}
+                  compact
+                  onToggle={voiceOutput.toggleMute}
+                />
+              </div>
             </div>
             <p className="text-xs text-text-sub leading-relaxed">
               {t('assistant.descriptionPage')}

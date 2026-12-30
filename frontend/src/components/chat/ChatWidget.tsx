@@ -15,6 +15,7 @@ import { getChatErrorTranslationKey } from '@/lib/chat-error';
 import { ChatMessage } from './ChatMessage';
 import {
   MicButton,
+  VoiceLanguageSelect,
   VoiceMuteButton,
   VoiceStatusBanner,
 } from './VoiceControls';
@@ -23,6 +24,8 @@ import {
   useVoiceInput,
   useVoiceOutput,
 } from '@/lib/voice';
+import { detectLanguageSwitchCommand } from '@/lib/voice-language';
+import { VOICE_TRANSLATIONS } from '@/lib/voice-i18n';
 import {
   ChatMessageItem,
   createConversationId,
@@ -57,7 +60,7 @@ function createInitialWidgetMessage(
 }
 
 export function ChatWidget() {
-  const { t, locale } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [inputSource, setInputSource] = useState<'text' | 'voice'>('text');
@@ -186,6 +189,8 @@ export function ChatWidget() {
     }
 
     const resolvedSource = explicitSource ?? inputSource;
+    const langCommand = detectLanguageSwitchCommand(text);
+    const activeLocale = langCommand?.targetLocale || locale;
 
     const userMessage: ChatMessageItem = {
       id: Date.now().toString(),
@@ -201,14 +206,47 @@ export function ChatWidget() {
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setInputSource('text');
+
+    if (langCommand) {
+      voiceOutput.stop();
+      setLocale(langCommand.targetLocale);
+
+      if (!langCommand.remainingQuery) {
+        const botMessageId = (Date.now() + 1).toString();
+        const confirmationText =
+          VOICE_TRANSLATIONS[langCommand.targetLocale]['voice.languageSwitched'] ||
+          t('voice.languageSwitched');
+        const botMessage: ChatMessageItem = {
+          id: botMessageId,
+          role: 'assistant',
+          content: confirmationText,
+          sourceLanguage: langCommand.targetLocale,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+        setMessages((prev) => [...prev, botMessage]);
+        if (!voiceOutput.isMuted && voiceOutput.isSupported) {
+          voiceOutput.speak(
+            botMessageId,
+            confirmationText,
+            langCommand.targetLocale,
+          );
+        }
+        return;
+      }
+    }
+
+    const queryText = langCommand?.remainingQuery || text;
     setIsLoading(true);
 
     try {
       const res = await api.post(
         '/chat/query',
         {
-          message: text,
-          locale,
+          message: queryText,
+          locale: activeLocale,
         },
         { timeout: 210_000 },
       );
@@ -249,7 +287,7 @@ export function ChatWidget() {
         voiceOutput.speak(
           botMessageId,
           spokenText,
-          botMessage.sourceLanguage || locale,
+          botMessage.sourceLanguage || activeLocale,
         );
       }
     } catch (error) {
@@ -319,6 +357,15 @@ export function ChatWidget() {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <VoiceLanguageSelect
+                locale={locale}
+                compact
+                onChange={(nextLocale) => {
+                  voiceInput.stopRecording();
+                  voiceOutput.stop();
+                  setLocale(nextLocale);
+                }}
+              />
               <VoiceMuteButton
                 isMuted={voiceOutput.isMuted}
                 isSupported={voiceOutput.isSupported}

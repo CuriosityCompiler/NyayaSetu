@@ -56,6 +56,7 @@ interface SpeechRecognitionInstance extends EventTarget {
   stop: () => void;
   abort: () => void;
   onstart: ((event: Event) => void) | null;
+  onaudiostart: ((event: Event) => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: ((event: Event) => void) | null;
@@ -83,6 +84,8 @@ function mapRecognitionErrorToKey(errorCode: string): string {
       return 'voice.error.noMic';
     case 'network':
       return 'voice.error.network';
+    case 'language-not-supported':
+      return 'voice.error.langUnsupported';
     default:
       return 'voice.error.generic';
   }
@@ -113,11 +116,13 @@ export function useVoiceInput({
   const [interimText, setInterimText] = useState<string>('');
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const requestTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseTextRef = useRef<string>('');
   const latestFinalRef = useRef<string>('');
   const latestInterimRef = useRef<string>('');
   const manualStopRef = useRef<boolean>(false);
   const erroredRef = useRef<boolean>(false);
+  const startedRef = useRef<boolean>(false);
   const onTranscriptChangeRef = useRef(onTranscriptChange);
   const onBeforeStartRef = useRef(onBeforeStart);
 
@@ -137,10 +142,19 @@ export function useVoiceInput({
     }
   }, []);
 
+  const clearRequestTimeout = useCallback(() => {
+    if (requestTimeoutRef.current !== null) {
+      clearTimeout(requestTimeoutRef.current);
+      requestTimeoutRef.current = null;
+    }
+  }, []);
+
   const cleanupRecognition = useCallback(() => {
+    clearRequestTimeout();
     const rec = recognitionRef.current;
     if (rec) {
       rec.onstart = null;
+      rec.onaudiostart = null;
       rec.onresult = null;
       rec.onerror = null;
       rec.onend = null;
@@ -151,7 +165,7 @@ export function useVoiceInput({
       }
       recognitionRef.current = null;
     }
-  }, []);
+  }, [clearRequestTimeout]);
 
   useEffect(() => {
     return () => {
@@ -160,6 +174,7 @@ export function useVoiceInput({
   }, [cleanupRecognition]);
 
   const stopRecording = useCallback(() => {
+    clearRequestTimeout();
     const rec = recognitionRef.current;
     if (!rec) return;
     manualStopRef.current = true;
@@ -179,10 +194,10 @@ export function useVoiceInput({
       cleanupRecognition();
       setStatus('idle');
     }
-  }, [cleanupRecognition]);
+  }, [cleanupRecognition, clearRequestTimeout]);
 
   const startRecording = useCallback(
-    async (currentInput: string) => {
+    (currentInput: string) => {
       const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
       if (!SpeechRecognitionCtor) {
         setIsSupported(false);
@@ -207,24 +222,7 @@ export function useVoiceInput({
       latestInterimRef.current = '';
       manualStopRef.current = false;
       erroredRef.current = false;
-
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.permissions?.query
-      ) {
-        try {
-          const permStatus = await navigator.permissions.query({
-            name: 'microphone' as PermissionName,
-          });
-          if (permStatus.state === 'denied') {
-            setStatus('error');
-            setErrorKey('voice.error.permission');
-            return;
-          }
-        } catch {
-          // Permissions API may not support 'microphone' in all browsers; continue to SpeechRecognition.
-        }
-      }
+      startedRef.current = false;
 
       try {
         const recognition = new SpeechRecognitionCtor();
@@ -233,12 +231,19 @@ export function useVoiceInput({
         recognition.maxAlternatives = 1;
         recognition.lang = LOCALE_SPEECH_MAP[locale] || 'en-IN';
 
-        recognition.onstart = () => {
+        const markRecordingStarted = () => {
+          if (startedRef.current) return;
+          startedRef.current = true;
+          clearRequestTimeout();
           setStatus('recording');
           setErrorKey(null);
         };
 
+        recognition.onstart = markRecordingStarted;
+        recognition.onaudiostart = markRecordingStarted;
+
         recognition.onresult = (event: SpeechRecognitionEventLike) => {
+          markRecordingStarted();
           let finalParts = '';
           let interimParts = '';
 
@@ -264,6 +269,7 @@ export function useVoiceInput({
         };
 
         recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+          clearRequestTimeout();
           if (event.error === 'aborted' && manualStopRef.current) {
             return;
           }
@@ -274,6 +280,7 @@ export function useVoiceInput({
         };
 
         recognition.onend = () => {
+          clearRequestTimeout();
           recognitionRef.current = null;
           setInterimText('');
           if (!erroredRef.current) {
@@ -282,6 +289,17 @@ export function useVoiceInput({
         };
 
         recognitionRef.current = recognition;
+
+        // Guard against browsers where SpeechRecognition stalls without firing onstart/onerror.
+        requestTimeoutRef.current = setTimeout(() => {
+          if (!startedRef.current && recognitionRef.current === recognition) {
+            cleanupRecognition();
+            setStatus('error');
+            setErrorKey('voice.error.timeout');
+          }
+        }, 5000);
+
+        // Start synchronously within the user click gesture so browsers prompt immediately.
         recognition.start();
       } catch {
         cleanupRecognition();
@@ -289,7 +307,13 @@ export function useVoiceInput({
         setErrorKey('voice.error.generic');
       }
     },
-    [cleanupRecognition, locale, status, stopRecording],
+    [
+      cleanupRecognition,
+      clearRequestTimeout,
+      locale,
+      status,
+      stopRecording,
+    ],
   );
 
   const toggleRecording = useCallback(
@@ -297,7 +321,7 @@ export function useVoiceInput({
       if (status === 'recording' || status === 'requesting') {
         stopRecording();
       } else {
-        void startRecording(currentInput);
+        startRecording(currentInput);
       }
     },
     [startRecording, status, stopRecording],
@@ -376,12 +400,12 @@ function selectVoiceForLocale(
   const normalized = targetLang.toLowerCase();
   const prefix = normalized.split('-')[0];
 
+  // Only select a voice matching the target language so we never force an English
+  // voice object onto Hindi/Kannada/Tamil/Telugu/Marathi text.
   return (
     voices.find((v) => v.lang.toLowerCase() === normalized) ||
     voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-`)) ||
     voices.find((v) => v.lang.toLowerCase() === prefix) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en-in')) ||
-    voices.find((v) => v.default) ||
     null
   );
 }
@@ -416,6 +440,7 @@ export function useVoiceOutput(locale: SupportedLocale) {
   const [isMuted, setIsMuted] = useState<boolean>(false);
 
   const playbackTokenRef = useRef<number>(0);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
 
   useEffect(() => {
     const supported =
@@ -424,21 +449,33 @@ export function useVoiceOutput(locale: SupportedLocale) {
       typeof SpeechSynthesisUtterance !== 'undefined';
     setIsSupported(supported);
 
-    try {
-      const savedMuted = localStorage.getItem(MUTE_STORAGE_KEY);
-      if (savedMuted === 'true') {
-        setIsMuted(true);
+    if (supported) {
+      const loadVoices = () => {
+        voicesRef.current = window.speechSynthesis.getVoices();
+      };
+      loadVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+
+      try {
+        const savedMuted = localStorage.getItem(MUTE_STORAGE_KEY);
+        if (savedMuted === 'true') {
+          setIsMuted(true);
+        }
+      } catch {
+        // Ignore storage read failures.
       }
-    } catch {
-      // Ignore storage read failures.
+
+      return () => {
+        playbackTokenRef.current += 1;
+        window.speechSynthesis.removeEventListener?.(
+          'voiceschanged',
+          loadVoices,
+        );
+        window.speechSynthesis.cancel();
+      };
     }
 
-    return () => {
-      playbackTokenRef.current += 1;
-      if (supported) {
-        window.speechSynthesis.cancel();
-      }
-    };
+    return undefined;
   }, []);
 
   const stop = useCallback(() => {
@@ -497,7 +534,9 @@ export function useVoiceOutput(locale: SupportedLocale) {
           LOCALE_SPEECH_MAP[langOverride as SupportedLocale]) ||
         LOCALE_SPEECH_MAP[locale] ||
         'en-IN';
-      const voice = selectVoiceForLocale(synth.getVoices(), targetLang);
+      const availableVoices =
+        voicesRef.current.length > 0 ? voicesRef.current : synth.getVoices();
+      const voice = selectVoiceForLocale(availableVoices, targetLang);
 
       setActiveMessageId(messageId);
       setPlaybackState('speaking');
