@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { VOICE_TRANSLATIONS } from './voice-i18n';
 
 export type SupportedLocale = 'en' | 'kn' | 'ta' | 'te' | 'hi' | 'mr';
 
@@ -1268,8 +1269,10 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const t = (key: string, fallback?: string): string => {
     return (
+      VOICE_TRANSLATIONS[locale]?.[key] ||
       UI_TRANSLATIONS[locale]?.[key] ||
       TRANSLATIONS[locale]?.[key] ||
+      VOICE_TRANSLATIONS.en[key] ||
       UI_TRANSLATIONS.en[key] ||
       TRANSLATIONS.en[key] ||
       fallback ||

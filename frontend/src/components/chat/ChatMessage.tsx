@@ -8,6 +8,11 @@ import {
   ExternalLink,
   Phone,
   ShieldCheck,
+  Mic,
+  Volume2,
+  Pause,
+  Play,
+  Square,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
@@ -40,6 +45,7 @@ export type TranslationStatus =
 export interface ChatMessageProps {
   role: 'user' | 'assistant';
   content: string;
+  inputSource?: 'text' | 'voice';
   resources?: ChatResource[];
   citations?: Citation[];
   isEmergency?: boolean;
@@ -52,11 +58,19 @@ export interface ChatMessageProps {
   suggestedActions?: string[];
   timestamp?: string;
   onActionClick?: (action: string) => void;
+  ttsSupported?: boolean;
+  isSpeaking?: boolean;
+  isPaused?: boolean;
+  onPlayAudio?: () => void;
+  onPauseAudio?: () => void;
+  onResumeAudio?: () => void;
+  onStopAudio?: () => void;
 }
 
 export function ChatMessage({
   role,
   content,
+  inputSource,
   resources = [],
   citations = [],
   isEmergency = false,
@@ -69,6 +83,13 @@ export function ChatMessage({
   suggestedActions = [],
   timestamp,
   onActionClick,
+  ttsSupported = false,
+  isSpeaking = false,
+  isPaused = false,
+  onPlayAudio,
+  onPauseAudio,
+  onResumeAudio,
+  onStopAudio,
 }: ChatMessageProps) {
   const isUser = role === 'user';
   const { t } = useI18n();
@@ -251,9 +272,65 @@ export function ChatMessage({
           </div>
         )}
 
-        {timestamp && (
-          <span className="text-[9px] text-text-sub px-1">{timestamp}</span>
-        )}
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {timestamp && (
+            <span className="text-[9px] text-text-sub">{timestamp}</span>
+          )}
+          {isUser && inputSource === 'voice' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 border border-accent/25 px-1.5 py-0.5 text-[9px] font-medium text-accent">
+              <Mic className="w-2.5 h-2.5" />
+              <span>{t('voice.badge')}</span>
+            </span>
+          )}
+          {!isUser && ttsSupported && onPlayAudio && content.trim() && (
+            <div className="inline-flex items-center gap-1">
+              {!isSpeaking && !isPaused && (
+                <button
+                  type="button"
+                  onClick={onPlayAudio}
+                  aria-label={t('voice.play')}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-sub hover:text-accent hover:border-accent/40 transition-colors"
+                >
+                  <Volume2 className="w-3 h-3" />
+                  <span>{t('voice.play')}</span>
+                </button>
+              )}
+              {isSpeaking && onPauseAudio && (
+                <button
+                  type="button"
+                  onClick={onPauseAudio}
+                  aria-label={t('voice.pause')}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/20 transition-colors"
+                >
+                  <Pause className="w-3 h-3" />
+                  <span>{t('voice.pause')}</span>
+                </button>
+              )}
+              {isPaused && onResumeAudio && (
+                <button
+                  type="button"
+                  onClick={onResumeAudio}
+                  aria-label={t('voice.resume')}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/20 transition-colors"
+                >
+                  <Play className="w-3 h-3" />
+                  <span>{t('voice.resume')}</span>
+                </button>
+              )}
+              {(isSpeaking || isPaused) && onStopAudio && (
+                <button
+                  type="button"
+                  onClick={onStopAudio}
+                  aria-label={t('voice.stop')}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-sub hover:text-status-danger hover:border-status-danger/40 transition-colors"
+                >
+                  <Square className="w-2.5 h-2.5" />
+                  <span>{t('voice.stop')}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {isUser && (

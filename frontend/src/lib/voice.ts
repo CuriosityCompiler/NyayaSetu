@@ -1,0 +1,569 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SupportedLocale } from '@/lib/i18n';
+import type { ChatResource } from '@/components/chat/ChatMessage';
+
+export const LOCALE_SPEECH_MAP: Record<SupportedLocale, string> = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  kn: 'kn-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  mr: 'mr-IN',
+};
+
+export type VoiceInputStatus =
+  | 'idle'
+  | 'requesting'
+  | 'recording'
+  | 'error'
+  | 'unsupported';
+
+export type VoicePlaybackState = 'idle' | 'speaking' | 'paused';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+  confidence: number;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionResultListLike {
+  length: number;
+  [index: number]: SpeechRecognitionResultLike;
+}
+
+interface SpeechRecognitionEventLike extends Event {
+  results: SpeechRecognitionResultListLike;
+}
+
+interface SpeechRecognitionErrorEventLike extends Event {
+  error: string;
+  message?: string;
+}
+
+interface SpeechRecognitionInstance extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onstart: ((event: Event) => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: ((event: Event) => void) | null;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
+
+function mapRecognitionErrorToKey(errorCode: string): string {
+  switch (errorCode) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'voice.error.permission';
+    case 'no-speech':
+      return 'voice.error.noSpeech';
+    case 'audio-capture':
+      return 'voice.error.noMic';
+    case 'network':
+      return 'voice.error.network';
+    default:
+      return 'voice.error.generic';
+  }
+}
+
+function joinTranscriptParts(base: string, addition: string): string {
+  const cleanBase = base.trimEnd();
+  const cleanAddition = addition.trim();
+  if (!cleanBase) return cleanAddition;
+  if (!cleanAddition) return cleanBase;
+  return `${cleanBase} ${cleanAddition}`;
+}
+
+export interface UseVoiceInputOptions {
+  locale: SupportedLocale;
+  onTranscriptChange: (nextValue: string) => void;
+  onBeforeStart?: () => void;
+}
+
+export function useVoiceInput({
+  locale,
+  onTranscriptChange,
+  onBeforeStart,
+}: UseVoiceInputOptions) {
+  const [isSupported, setIsSupported] = useState<boolean>(true);
+  const [status, setStatus] = useState<VoiceInputStatus>('idle');
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [interimText, setInterimText] = useState<string>('');
+
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const baseTextRef = useRef<string>('');
+  const latestFinalRef = useRef<string>('');
+  const latestInterimRef = useRef<string>('');
+  const manualStopRef = useRef<boolean>(false);
+  const erroredRef = useRef<boolean>(false);
+  const onTranscriptChangeRef = useRef(onTranscriptChange);
+  const onBeforeStartRef = useRef(onBeforeStart);
+
+  useEffect(() => {
+    onTranscriptChangeRef.current = onTranscriptChange;
+  }, [onTranscriptChange]);
+
+  useEffect(() => {
+    onBeforeStartRef.current = onBeforeStart;
+  }, [onBeforeStart]);
+
+  useEffect(() => {
+    const supported = getSpeechRecognitionConstructor() !== null;
+    setIsSupported(supported);
+    if (!supported) {
+      setStatus('unsupported');
+    }
+  }, []);
+
+  const cleanupRecognition = useCallback(() => {
+    const rec = recognitionRef.current;
+    if (rec) {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        rec.abort();
+      } catch {
+        // Ignore abort errors on already-stopped instances.
+      }
+      recognitionRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupRecognition();
+    };
+  }, [cleanupRecognition]);
+
+  const stopRecording = useCallback(() => {
+    const rec = recognitionRef.current;
+    if (!rec) return;
+    manualStopRef.current = true;
+    // Commit any unfinalized interim text so spoken words are never lost on stop.
+    if (latestInterimRef.current.trim()) {
+      const merged = joinTranscriptParts(
+        baseTextRef.current,
+        joinTranscriptParts(latestFinalRef.current, latestInterimRef.current),
+      );
+      onTranscriptChangeRef.current(merged);
+      latestInterimRef.current = '';
+      setInterimText('');
+    }
+    try {
+      rec.stop();
+    } catch {
+      cleanupRecognition();
+      setStatus('idle');
+    }
+  }, [cleanupRecognition]);
+
+  const startRecording = useCallback(
+    async (currentInput: string) => {
+      const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
+      if (!SpeechRecognitionCtor) {
+        setIsSupported(false);
+        setStatus('unsupported');
+        setErrorKey('voice.error.unsupported');
+        return;
+      }
+
+      if (status === 'recording' || status === 'requesting') {
+        stopRecording();
+        return;
+      }
+
+      onBeforeStartRef.current?.();
+      cleanupRecognition();
+
+      setErrorKey(null);
+      setInterimText('');
+      setStatus('requesting');
+      baseTextRef.current = currentInput;
+      latestFinalRef.current = '';
+      latestInterimRef.current = '';
+      manualStopRef.current = false;
+      erroredRef.current = false;
+
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.permissions?.query
+      ) {
+        try {
+          const permStatus = await navigator.permissions.query({
+            name: 'microphone' as PermissionName,
+          });
+          if (permStatus.state === 'denied') {
+            setStatus('error');
+            setErrorKey('voice.error.permission');
+            return;
+          }
+        } catch {
+          // Permissions API may not support 'microphone' in all browsers; continue to SpeechRecognition.
+        }
+      }
+
+      try {
+        const recognition = new SpeechRecognitionCtor();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.lang = LOCALE_SPEECH_MAP[locale] || 'en-IN';
+
+        recognition.onstart = () => {
+          setStatus('recording');
+          setErrorKey(null);
+        };
+
+        recognition.onresult = (event: SpeechRecognitionEventLike) => {
+          let finalParts = '';
+          let interimParts = '';
+
+          for (let i = 0; i < event.results.length; i += 1) {
+            const result = event.results[i];
+            const transcript = result[0]?.transcript || '';
+            if (result.isFinal) {
+              finalParts = joinTranscriptParts(finalParts, transcript);
+            } else {
+              interimParts = joinTranscriptParts(interimParts, transcript);
+            }
+          }
+
+          latestFinalRef.current = finalParts;
+          latestInterimRef.current = interimParts;
+          setInterimText(interimParts);
+
+          if (finalParts) {
+            onTranscriptChangeRef.current(
+              joinTranscriptParts(baseTextRef.current, finalParts),
+            );
+          }
+        };
+
+        recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+          if (event.error === 'aborted' && manualStopRef.current) {
+            return;
+          }
+          erroredRef.current = true;
+          setInterimText('');
+          setStatus('error');
+          setErrorKey(mapRecognitionErrorToKey(event.error));
+        };
+
+        recognition.onend = () => {
+          recognitionRef.current = null;
+          setInterimText('');
+          if (!erroredRef.current) {
+            setStatus('idle');
+          }
+        };
+
+        recognitionRef.current = recognition;
+        recognition.start();
+      } catch {
+        cleanupRecognition();
+        setStatus('error');
+        setErrorKey('voice.error.generic');
+      }
+    },
+    [cleanupRecognition, locale, status, stopRecording],
+  );
+
+  const toggleRecording = useCallback(
+    (currentInput: string) => {
+      if (status === 'recording' || status === 'requesting') {
+        stopRecording();
+      } else {
+        void startRecording(currentInput);
+      }
+    },
+    [startRecording, status, stopRecording],
+  );
+
+  const clearError = useCallback(() => {
+    setErrorKey(null);
+    setStatus(isSupported ? 'idle' : 'unsupported');
+  }, [isSupported]);
+
+  return {
+    isSupported,
+    status,
+    errorKey,
+    interimText,
+    startRecording,
+    stopRecording,
+    toggleRecording,
+    clearError,
+  };
+}
+
+const MUTE_STORAGE_KEY = 'nyaya_voice_muted';
+
+function splitIntoSpeechChunks(text: string, maxLength = 220): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  if (cleaned.length <= maxLength) return [cleaned];
+
+  const sentences = cleaned.split(/(?<=[.!?।॥\n])\s+/);
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    if (sentence.length > maxLength) {
+      if (current) {
+        chunks.push(current.trim());
+        current = '';
+      }
+      const words = sentence.split(' ');
+      let part = '';
+      for (const word of words) {
+        if ((part ? `${part} ${word}` : word).length > maxLength) {
+          if (part) chunks.push(part.trim());
+          part = word;
+        } else {
+          part = part ? `${part} ${word}` : word;
+        }
+      }
+      if (part) chunks.push(part.trim());
+      continue;
+    }
+
+    const candidate = current ? `${current} ${sentence}` : sentence;
+    if (candidate.length > maxLength) {
+      if (current) chunks.push(current.trim());
+      current = sentence;
+    } else {
+      current = candidate;
+    }
+  }
+
+  if (current.trim()) {
+    chunks.push(current.trim());
+  }
+
+  return chunks;
+}
+
+function selectVoiceForLocale(
+  voices: SpeechSynthesisVoice[],
+  targetLang: string,
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  const normalized = targetLang.toLowerCase();
+  const prefix = normalized.split('-')[0];
+
+  return (
+    voices.find((v) => v.lang.toLowerCase() === normalized) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-`)) ||
+    voices.find((v) => v.lang.toLowerCase() === prefix) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-in')) ||
+    voices.find((v) => v.default) ||
+    null
+  );
+}
+
+export function buildSpokenResponseText(
+  content: string,
+  resources: ChatResource[] = [],
+): string {
+  const parts: string[] = [];
+  const mainText = content.replace(/https?:\/\/\S+/g, '').trim();
+  if (mainText) {
+    parts.push(mainText);
+  }
+
+  for (const resource of resources.slice(0, 2)) {
+    const title = resource.title?.trim();
+    const summary = resource.summary?.replace(/https?:\/\/\S+/g, '').trim();
+    if (title && summary) {
+      parts.push(`${title}. ${summary}`);
+    } else if (title) {
+      parts.push(title);
+    }
+  }
+
+  return parts.join(' ');
+}
+
+export function useVoiceOutput(locale: SupportedLocale) {
+  const [isSupported, setIsSupported] = useState<boolean>(true);
+  const [playbackState, setPlaybackState] = useState<VoicePlaybackState>('idle');
+  const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+
+  const playbackTokenRef = useRef<number>(0);
+
+  useEffect(() => {
+    const supported =
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof SpeechSynthesisUtterance !== 'undefined';
+    setIsSupported(supported);
+
+    try {
+      const savedMuted = localStorage.getItem(MUTE_STORAGE_KEY);
+      if (savedMuted === 'true') {
+        setIsMuted(true);
+      }
+    } catch {
+      // Ignore storage read failures.
+    }
+
+    return () => {
+      playbackTokenRef.current += 1;
+      if (supported) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const stop = useCallback(() => {
+    playbackTokenRef.current += 1;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setPlaybackState('idle');
+    setActiveMessageId(null);
+  }, []);
+
+  const pause = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      window.speechSynthesis.speaking &&
+      !window.speechSynthesis.paused
+    ) {
+      window.speechSynthesis.pause();
+      setPlaybackState('paused');
+    }
+  }, []);
+
+  const resume = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      window.speechSynthesis.paused
+    ) {
+      window.speechSynthesis.resume();
+      setPlaybackState('speaking');
+    }
+  }, []);
+
+  const speak = useCallback(
+    (messageId: string, text: string, langOverride?: string) => {
+      if (
+        typeof window === 'undefined' ||
+        !('speechSynthesis' in window) ||
+        typeof SpeechSynthesisUtterance === 'undefined'
+      ) {
+        return;
+      }
+
+      const chunks = splitIntoSpeechChunks(text);
+      if (!chunks.length) return;
+
+      const synth = window.speechSynthesis;
+      playbackTokenRef.current += 1;
+      const token = playbackTokenRef.current;
+
+      synth.cancel();
+
+      const targetLang =
+        (langOverride &&
+          LOCALE_SPEECH_MAP[langOverride as SupportedLocale]) ||
+        LOCALE_SPEECH_MAP[locale] ||
+        'en-IN';
+      const voice = selectVoiceForLocale(synth.getVoices(), targetLang);
+
+      setActiveMessageId(messageId);
+      setPlaybackState('speaking');
+
+      const speakChunk = (index: number) => {
+        if (playbackTokenRef.current !== token) return;
+        if (index >= chunks.length) {
+          setPlaybackState('idle');
+          setActiveMessageId(null);
+          return;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(chunks[index]);
+        utterance.lang = voice?.lang || targetLang;
+        if (voice) {
+          utterance.voice = voice;
+        }
+        utterance.rate = 1;
+        utterance.pitch = 1;
+
+        utterance.onend = () => {
+          if (playbackTokenRef.current !== token) return;
+          speakChunk(index + 1);
+        };
+
+        utterance.onerror = (event) => {
+          if (playbackTokenRef.current !== token) return;
+          if (event.error === 'interrupted' || event.error === 'canceled') {
+            return;
+          }
+          setPlaybackState('idle');
+          setActiveMessageId(null);
+        };
+
+        synth.speak(utterance);
+      };
+
+      speakChunk(0);
+    },
+    [locale],
+  );
+
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      if (next) {
+        stop();
+      }
+      try {
+        localStorage.setItem(MUTE_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write failures.
+      }
+      return next;
+    });
+  }, [stop]);
+
+  return {
+    isSupported,
+    playbackState,
+    activeMessageId,
+    isMuted,
+    speak,
+    pause,
+    resume,
+    stop,
+    toggleMute,
+  };
+}
