@@ -117,6 +117,7 @@ export function useVoiceInput({
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const requestTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionTokenRef = useRef<number>(0);
   const baseTextRef = useRef<string>('');
   const latestFinalRef = useRef<string>('');
   const latestInterimRef = useRef<string>('');
@@ -169,14 +170,19 @@ export function useVoiceInput({
 
   useEffect(() => {
     return () => {
+      sessionTokenRef.current += 1;
       cleanupRecognition();
     };
   }, [cleanupRecognition]);
 
   const stopRecording = useCallback(() => {
+    sessionTokenRef.current += 1;
     clearRequestTimeout();
     const rec = recognitionRef.current;
-    if (!rec) return;
+    if (!rec) {
+      setStatus((prev) => (prev === 'requesting' ? 'idle' : prev));
+      return;
+    }
     manualStopRef.current = true;
     // Commit any unfinalized interim text so spoken words are never lost on stop.
     if (latestInterimRef.current.trim()) {
@@ -197,7 +203,7 @@ export function useVoiceInput({
   }, [cleanupRecognition, clearRequestTimeout]);
 
   const startRecording = useCallback(
-    (currentInput: string) => {
+    async (currentInput: string) => {
       const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
       if (!SpeechRecognitionCtor) {
         setIsSupported(false);
@@ -214,6 +220,9 @@ export function useVoiceInput({
       onBeforeStartRef.current?.();
       cleanupRecognition();
 
+      sessionTokenRef.current += 1;
+      const sessionToken = sessionTokenRef.current;
+
       setErrorKey(null);
       setInterimText('');
       setStatus('requesting');
@@ -224,6 +233,41 @@ export function useVoiceInput({
       erroredRef.current = false;
       startedRef.current = false;
 
+      // Acquire microphone permission explicitly first so SpeechRecognition
+      // does not stall on the initial browser permission prompt.
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.mediaDevices?.getUserMedia
+      ) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+          });
+          stream.getTracks().forEach((track) => track.stop());
+        } catch (err) {
+          if (sessionTokenRef.current !== sessionToken) return;
+          const errName = err instanceof Error ? err.name : '';
+          setStatus('error');
+          if (
+            errName === 'NotAllowedError' ||
+            errName === 'PermissionDeniedError'
+          ) {
+            setErrorKey('voice.error.permission');
+          } else if (
+            errName === 'NotFoundError' ||
+            errName === 'DevicesNotFoundError' ||
+            errName === 'NotReadableError'
+          ) {
+            setErrorKey('voice.error.noMic');
+          } else {
+            setErrorKey('voice.error.permission');
+          }
+          return;
+        }
+      }
+
+      if (sessionTokenRef.current !== sessionToken) return;
+
       try {
         const recognition = new SpeechRecognitionCtor();
         recognition.continuous = true;
@@ -232,7 +276,9 @@ export function useVoiceInput({
         recognition.lang = LOCALE_SPEECH_MAP[locale] || 'en-IN';
 
         const markRecordingStarted = () => {
-          if (startedRef.current) return;
+          if (startedRef.current || sessionTokenRef.current !== sessionToken) {
+            return;
+          }
           startedRef.current = true;
           clearRequestTimeout();
           setStatus('recording');
@@ -290,17 +336,14 @@ export function useVoiceInput({
 
         recognitionRef.current = recognition;
 
-        // Guard against browsers where SpeechRecognition stalls without firing onstart/onerror.
-        // Use 15s so the user has time to respond to the browser's microphone permission prompt.
         requestTimeoutRef.current = setTimeout(() => {
           if (!startedRef.current && recognitionRef.current === recognition) {
             cleanupRecognition();
             setStatus('error');
             setErrorKey('voice.error.timeout');
           }
-        }, 15000);
+        }, 7000);
 
-        // Start synchronously within the user click gesture so browsers prompt immediately.
         recognition.start();
       } catch {
         cleanupRecognition();
@@ -322,7 +365,7 @@ export function useVoiceInput({
       if (status === 'recording' || status === 'requesting') {
         stopRecording();
       } else {
-        startRecording(currentInput);
+        void startRecording(currentInput);
       }
     },
     [startRecording, status, stopRecording],
@@ -347,7 +390,7 @@ export function useVoiceInput({
 
 const MUTE_STORAGE_KEY = 'nyaya_voice_muted';
 
-function splitIntoSpeechChunks(text: string, maxLength = 220): string[] {
+function splitIntoSpeechChunks(text: string, maxLength = 190): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
   if (cleaned.length <= maxLength) return [cleaned];
@@ -401,8 +444,6 @@ function selectVoiceForLocale(
   const normalized = targetLang.toLowerCase();
   const prefix = normalized.split('-')[0];
 
-  // Only select a voice matching the target language so we never force an English
-  // voice object onto Hindi/Kannada/Tamil/Telugu/Marathi text.
   return (
     voices.find((v) => v.lang.toLowerCase() === normalized) ||
     voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-`)) ||
@@ -443,16 +484,29 @@ export function useVoiceOutput(locale: SupportedLocale) {
   const playbackTokenRef = useRef<number>(0);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const speakDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const stopActiveAudio = useCallback(() => {
+    const audio = activeAudioRef.current;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.src = '';
+      activeAudioRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    const supported =
+    const hasSpeechSynth =
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
       typeof SpeechSynthesisUtterance !== 'undefined';
-    setIsSupported(supported);
+    const hasAudio = typeof window !== 'undefined' && typeof Audio !== 'undefined';
+    setIsSupported(hasSpeechSynth || hasAudio);
 
-    if (supported) {
+    if (hasSpeechSynth) {
       const loadVoices = () => {
         voicesRef.current = window.speechSynthesis.getVoices();
       };
@@ -475,6 +529,7 @@ export function useVoiceOutput(locale: SupportedLocale) {
           speakDelayTimerRef.current = null;
         }
         activeUtteranceRef.current = null;
+        stopActiveAudio();
         window.speechSynthesis.removeEventListener?.(
           'voiceschanged',
           loadVoices,
@@ -483,8 +538,11 @@ export function useVoiceOutput(locale: SupportedLocale) {
       };
     }
 
-    return undefined;
-  }, []);
+    return () => {
+      playbackTokenRef.current += 1;
+      stopActiveAudio();
+    };
+  }, [stopActiveAudio]);
 
   const stop = useCallback(() => {
     playbackTokenRef.current += 1;
@@ -493,14 +551,20 @@ export function useVoiceOutput(locale: SupportedLocale) {
       speakDelayTimerRef.current = null;
     }
     activeUtteranceRef.current = null;
+    stopActiveAudio();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
     setPlaybackState('idle');
     setActiveMessageId(null);
-  }, []);
+  }, [stopActiveAudio]);
 
   const pause = useCallback(() => {
+    if (activeAudioRef.current && !activeAudioRef.current.paused) {
+      activeAudioRef.current.pause();
+      setPlaybackState('paused');
+      return;
+    }
     if (
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
@@ -513,6 +577,11 @@ export function useVoiceOutput(locale: SupportedLocale) {
   }, []);
 
   const resume = useCallback(() => {
+    if (activeAudioRef.current && activeAudioRef.current.paused) {
+      void activeAudioRef.current.play();
+      setPlaybackState('speaking');
+      return;
+    }
     if (
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
@@ -525,18 +594,11 @@ export function useVoiceOutput(locale: SupportedLocale) {
 
   const speak = useCallback(
     (messageId: string, text: string, langOverride?: string) => {
-      if (
-        typeof window === 'undefined' ||
-        !('speechSynthesis' in window) ||
-        typeof SpeechSynthesisUtterance === 'undefined'
-      ) {
-        return;
-      }
+      if (typeof window === 'undefined') return;
 
       const chunks = splitIntoSpeechChunks(text);
       if (!chunks.length) return;
 
-      const synth = window.speechSynthesis;
       playbackTokenRef.current += 1;
       const token = playbackTokenRef.current;
 
@@ -545,25 +607,71 @@ export function useVoiceOutput(locale: SupportedLocale) {
         speakDelayTimerRef.current = null;
       }
 
-      const wasActive = synth.speaking || synth.pending || synth.paused;
-      if (wasActive) {
+      stopActiveAudio();
+
+      const hasSpeechSynth =
+        'speechSynthesis' in window &&
+        typeof SpeechSynthesisUtterance !== 'undefined';
+      const synth = hasSpeechSynth ? window.speechSynthesis : null;
+      const wasActive = Boolean(
+        synth && (synth.speaking || synth.pending || synth.paused),
+      );
+      if (synth && wasActive) {
         synth.cancel();
       }
 
-      const targetLang =
-        (langOverride &&
-          LOCALE_SPEECH_MAP[langOverride as SupportedLocale]) ||
-        LOCALE_SPEECH_MAP[locale] ||
-        'en-IN';
-      const availableVoices =
-        voicesRef.current.length > 0 ? voicesRef.current : synth.getVoices();
-      const voice = selectVoiceForLocale(availableVoices, targetLang);
+      const shortLocale = (langOverride || locale || 'en')
+        .toLowerCase()
+        .split('-')[0] as SupportedLocale;
+      const targetLang = LOCALE_SPEECH_MAP[shortLocale] || 'en-IN';
+      const availableVoices = synth
+        ? voicesRef.current.length > 0
+          ? voicesRef.current
+          : synth.getVoices()
+        : [];
+      const nativeVoice = selectVoiceForLocale(availableVoices, targetLang);
 
       setActiveMessageId(messageId);
       setPlaybackState('speaking');
 
-      const speakChunk = (index: number) => {
+      const speakViaServerTts = (index: number) => {
         if (playbackTokenRef.current !== token) return;
+        if (index >= chunks.length) {
+          activeAudioRef.current = null;
+          setPlaybackState('idle');
+          setActiveMessageId(null);
+          return;
+        }
+
+        const audio = new Audio(
+          `/api/tts?lang=${encodeURIComponent(shortLocale)}&text=${encodeURIComponent(
+            chunks[index],
+          )}`,
+        );
+        activeAudioRef.current = audio;
+
+        audio.onended = () => {
+          if (playbackTokenRef.current !== token) return;
+          speakViaServerTts(index + 1);
+        };
+
+        audio.onerror = () => {
+          if (playbackTokenRef.current !== token) return;
+          activeAudioRef.current = null;
+          setPlaybackState('idle');
+          setActiveMessageId(null);
+        };
+
+        void audio.play().catch(() => {
+          if (playbackTokenRef.current !== token) return;
+          activeAudioRef.current = null;
+          setPlaybackState('idle');
+          setActiveMessageId(null);
+        });
+      };
+
+      const speakViaNativeSynth = (index: number) => {
+        if (!synth || !nativeVoice || playbackTokenRef.current !== token) return;
         if (index >= chunks.length) {
           activeUtteranceRef.current = null;
           setPlaybackState('idle');
@@ -573,16 +681,14 @@ export function useVoiceOutput(locale: SupportedLocale) {
 
         const utterance = new SpeechSynthesisUtterance(chunks[index]);
         activeUtteranceRef.current = utterance;
-        utterance.lang = voice?.lang || targetLang;
-        if (voice) {
-          utterance.voice = voice;
-        }
+        utterance.voice = nativeVoice;
+        utterance.lang = nativeVoice.lang;
         utterance.rate = 1;
         utterance.pitch = 1;
 
         utterance.onend = () => {
           if (playbackTokenRef.current !== token) return;
-          speakChunk(index + 1);
+          speakViaNativeSynth(index + 1);
         };
 
         utterance.onerror = (event) => {
@@ -591,24 +697,32 @@ export function useVoiceOutput(locale: SupportedLocale) {
             return;
           }
           activeUtteranceRef.current = null;
-          setPlaybackState('idle');
-          setActiveMessageId(null);
+          // Fall back to /api/tts if native synthesis fails.
+          speakViaServerTts(index);
         };
 
         synth.speak(utterance);
       };
 
-      // Defer speak() slightly after cancel() to avoid Chromium dropping the new utterance.
+      const startPlayback = () => {
+        if (playbackTokenRef.current !== token) return;
+        if (synth && nativeVoice) {
+          speakViaNativeSynth(0);
+        } else {
+          speakViaServerTts(0);
+        }
+      };
+
       if (wasActive) {
         speakDelayTimerRef.current = setTimeout(() => {
           speakDelayTimerRef.current = null;
-          speakChunk(0);
+          startPlayback();
         }, 60);
       } else {
-        speakChunk(0);
+        startPlayback();
       }
     },
-    [locale],
+    [locale, stopActiveAudio],
   );
 
   const toggleMute = useCallback(() => {
