@@ -291,13 +291,14 @@ export function useVoiceInput({
         recognitionRef.current = recognition;
 
         // Guard against browsers where SpeechRecognition stalls without firing onstart/onerror.
+        // Use 15s so the user has time to respond to the browser's microphone permission prompt.
         requestTimeoutRef.current = setTimeout(() => {
           if (!startedRef.current && recognitionRef.current === recognition) {
             cleanupRecognition();
             setStatus('error');
             setErrorKey('voice.error.timeout');
           }
-        }, 5000);
+        }, 15000);
 
         // Start synchronously within the user click gesture so browsers prompt immediately.
         recognition.start();
@@ -441,6 +442,8 @@ export function useVoiceOutput(locale: SupportedLocale) {
 
   const playbackTokenRef = useRef<number>(0);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const supported =
@@ -467,6 +470,11 @@ export function useVoiceOutput(locale: SupportedLocale) {
 
       return () => {
         playbackTokenRef.current += 1;
+        if (speakDelayTimerRef.current !== null) {
+          clearTimeout(speakDelayTimerRef.current);
+          speakDelayTimerRef.current = null;
+        }
+        activeUtteranceRef.current = null;
         window.speechSynthesis.removeEventListener?.(
           'voiceschanged',
           loadVoices,
@@ -480,6 +488,11 @@ export function useVoiceOutput(locale: SupportedLocale) {
 
   const stop = useCallback(() => {
     playbackTokenRef.current += 1;
+    if (speakDelayTimerRef.current !== null) {
+      clearTimeout(speakDelayTimerRef.current);
+      speakDelayTimerRef.current = null;
+    }
+    activeUtteranceRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -527,7 +540,15 @@ export function useVoiceOutput(locale: SupportedLocale) {
       playbackTokenRef.current += 1;
       const token = playbackTokenRef.current;
 
-      synth.cancel();
+      if (speakDelayTimerRef.current !== null) {
+        clearTimeout(speakDelayTimerRef.current);
+        speakDelayTimerRef.current = null;
+      }
+
+      const wasActive = synth.speaking || synth.pending || synth.paused;
+      if (wasActive) {
+        synth.cancel();
+      }
 
       const targetLang =
         (langOverride &&
@@ -544,12 +565,14 @@ export function useVoiceOutput(locale: SupportedLocale) {
       const speakChunk = (index: number) => {
         if (playbackTokenRef.current !== token) return;
         if (index >= chunks.length) {
+          activeUtteranceRef.current = null;
           setPlaybackState('idle');
           setActiveMessageId(null);
           return;
         }
 
         const utterance = new SpeechSynthesisUtterance(chunks[index]);
+        activeUtteranceRef.current = utterance;
         utterance.lang = voice?.lang || targetLang;
         if (voice) {
           utterance.voice = voice;
@@ -567,6 +590,7 @@ export function useVoiceOutput(locale: SupportedLocale) {
           if (event.error === 'interrupted' || event.error === 'canceled') {
             return;
           }
+          activeUtteranceRef.current = null;
           setPlaybackState('idle');
           setActiveMessageId(null);
         };
@@ -574,7 +598,15 @@ export function useVoiceOutput(locale: SupportedLocale) {
         synth.speak(utterance);
       };
 
-      speakChunk(0);
+      // Defer speak() slightly after cancel() to avoid Chromium dropping the new utterance.
+      if (wasActive) {
+        speakDelayTimerRef.current = setTimeout(() => {
+          speakDelayTimerRef.current = null;
+          speakChunk(0);
+        }, 60);
+      } else {
+        speakChunk(0);
+      }
     },
     [locale],
   );
